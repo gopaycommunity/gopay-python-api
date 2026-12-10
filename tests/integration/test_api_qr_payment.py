@@ -1,115 +1,74 @@
 from __future__ import annotations
 
+import base64
 import logging
+from typing import Any
 
 import pytest
 
 from gopay import Payments
-from gopay.enums import QrCodeFormat
-from tests.integration.assertions import assert_payment_created, assert_succeeded
+from gopay.enums import Currency, QrCodeFormat
+from tests.integration.assertions import (
+    assert_api_error,
+    assert_payment_created,
+    assert_succeeded,
+)
+from tests.integration.payloads import new_base_payment
+
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+
+
+@pytest.fixture(scope="class")
+def qr_payment(payments: Payments, goid: str, gateway_url: str) -> dict[str, Any]:
+    """One new payment shared by the QR tests of the class."""
+    payment = new_base_payment()
+    response = payments.create_payment(payment)
+    logging.info(f"Created payment: {response.json}")
+    return assert_payment_created(response, payment, goid, gateway_url)
+
+
+def decode_qr_code(body: dict[str, Any]) -> bytes:
+    """The base64 SPAYD QR code image (a CZK payment gets only the SPAYD code)."""
+    return base64.b64decode(body["qr_code"]["spayd"], validate=True)
 
 
 class TestQrPayment:
-    """
-    Integration tests for the QR payment endpoint.
+    def test_qr_payment(self, payments: Payments, qr_payment: dict[str, Any]):
+        response = payments.get_qr_payment(qr_payment["id"])
+        logging.info(f"QR payment response: {response.json}")
 
-    Prerequisites:
-      - Set the GOID, CLIENT_ID, CLIENT_SECRET and GATEWAY_URL environment variables.
-      - The `payments` and `base_payment` fixtures are provided by conftest.py.
-    """
-
-    _payment_id: int | str
-
-    def test_create_payment_for_qr(
-        self, payments: Payments, base_payment: dict, goid: str, gateway_url: str
-    ):
-        """
-        Creates a standard payment that will be used for subsequent QR payment tests.
-        Stores the payment id on the class so the other tests can re-use it.
-        """
-        response = payments.create_payment(base_payment)
-        logging.info(f"Created payment: {response.json}")
-
-        body = assert_payment_created(response, base_payment, goid, gateway_url)
-
-        # Store the payment id for the other tests in this class
-        TestQrPayment._payment_id = body["id"]
-
-    @pytest.mark.skip(reason="QR payment not enabled for this sandbox merchant account")
-    def test_get_qr_payment_default_format(self, payments: Payments):
-        """
-        Calls GET /api/payments/payment/{id}/qr-payment without specifying format.
-        Expects a successful response containing amount, currency and qr_code.
-        """
-        payment_id = TestQrPayment._payment_id
-        response = payments.get_qr_payment(payment_id)
-
-        logging.info(f"QR payment response (default format): {response.json}")
         assert_succeeded(response)
         body = response.json
-        assert "amount" in body
-        assert "currency" in body
-        assert "qr_code" in body
+        assert body["amount"] == qr_payment["amount"]
+        assert body["currency"] == Currency.CZECH_CROWNS
+        # The default format is PNG
+        assert decode_qr_code(body).startswith(PNG_SIGNATURE)
 
-        # qr_code must contain at least one of the known QR types
-        qr_code = body["qr_code"]
-        assert any(
-            key in qr_code for key in ("spayd", "paybysquare", "sepa", "mnb_qr")
-        ), f"Unexpected qr_code structure: {qr_code}"
-
-    @pytest.mark.skip(reason="QR payment not enabled for this sandbox merchant account")
-    def test_get_qr_payment_png_format(self, payments: Payments):
-        """
-        Calls GET /api/payments/payment/{id}/qr-payment?format=png.
-        """
-        payment_id = TestQrPayment._payment_id
-        response = payments.get_qr_payment(payment_id, format=QrCodeFormat.PNG)
-
-        logging.info(f"QR payment response (PNG): {response.json}")
-        assert_succeeded(response)
-        body = response.json
-        assert "qr_code" in body
-
-    @pytest.mark.skip(reason="QR payment not enabled for this sandbox merchant account")
-    def test_get_qr_payment_svg_format(self, payments: Payments):
-        """
-        Calls GET /api/payments/payment/{id}/qr-payment?format=svg.
-        """
-        payment_id = TestQrPayment._payment_id
-        response = payments.get_qr_payment(payment_id, format=QrCodeFormat.SVG)
-
-        logging.info(f"QR payment response (SVG): {response.json}")
-        assert_succeeded(response)
-        body = response.json
-        assert "qr_code" in body
-
-    @pytest.mark.skip(reason="QR payment not enabled for this sandbox merchant account")
-    def test_get_qr_payment_recipient_structure(self, payments: Payments):
-        """
-        Validates the structure of the recipient block in the QR payment response.
-        """
-        payment_id = TestQrPayment._payment_id
-        response = payments.get_qr_payment(payment_id)
-        assert_succeeded(response)
-
-        body = response.json
-        assert "recipient" in body
-
+        # Bank transfer details point to the payment
         recipient = body["recipient"]
-        # name is expected
-        assert "name" in recipient
+        assert recipient["name"]
+        local = recipient["bank_account"]["local"]
+        assert local["account_number"]
+        assert local["bank_code"]
+        assert local["variable_symbol"] == str(qr_payment["id"])
+        international = recipient["bank_account"]["international"]
+        assert international["iban"].startswith("CZ")
+        assert international["bic"]
+        assert international["reference"] == str(qr_payment["id"])
 
-        # bank_account block (local + international) is expected
-        if "bank_account" in recipient:
-            bank_account = recipient["bank_account"]
-            if "local" in bank_account:
-                local = bank_account["local"]
-                assert "account_number" in local
-                assert "bank_code" in local
-            if "international" in bank_account:
-                international = bank_account["international"]
-                assert "iban" in international
-                # bic is not always present (depends on currency/payment type)
-                assert any(key in international for key in ("bic", "reference")), (
-                    f"Unexpected international bank_account structure: {international}"
-                )
+    def test_qr_payment_png(self, payments: Payments, qr_payment: dict[str, Any]):
+        response = payments.get_qr_payment(qr_payment["id"], format=QrCodeFormat.PNG)
+
+        assert_succeeded(response)
+        assert decode_qr_code(response.json).startswith(PNG_SIGNATURE)
+
+    def test_qr_payment_svg(self, payments: Payments, qr_payment: dict[str, Any]):
+        response = payments.get_qr_payment(qr_payment["id"], format=QrCodeFormat.SVG)
+
+        assert_succeeded(response)
+        assert decode_qr_code(response.json).lstrip().startswith(b"<svg")
+
+    def test_qr_payment_not_found(self, payments: Payments):
+        response = payments.get_qr_payment(1)
+
+        assert_api_error(response, 404, "PAYMENT_NOT_FOUND", 304)

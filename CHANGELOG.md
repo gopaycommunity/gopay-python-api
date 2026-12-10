@@ -28,6 +28,7 @@
 - Integration tests check status codes, error names and codes and response content (created payment matches the request, recurrence and preauthorization, card details, payment instruments, refund history, CSV account statement) instead of only the absence of an `errors` key
 - CI runs unit tests in the Python version matrix and integration tests against the GoPay sandbox once (Ubuntu, Python 3.14) with a coverage summary and `coverage.xml` artifact
 - Added dependency security audit (`pip-audit`) to CI
+- Enabled QR payment integration tests (QR payments now work in the sandbox), they check the decoded PNG/SVG code, bank details and an unknown payment, added integration tests for `get_payment_instruments_all` and `capture_authorization_partial`; missing sandbox credentials fail integration tests with a clear message
 - README: replaced the dead Travis CI badge with GitHub Actions, `has_succeed()` with `success` in the example, fixed `Response` and logger signature descriptions and the cache example for Python 3.9, added `custom_user_agent`, `get_qr_payment` and `get_history_of_refunds`, added Development section (tests and CI)
 - Updated pytest to 9 on Python 3.10+ (fixes CVE-2025-71176, Python 3.9 stays on pytest 8) and `filelock` on Python 3.11+ to fix known advisories (dev dependencies only)
 - Updated sandbox test data (account statement date range, on-demand recurrence payment ID)

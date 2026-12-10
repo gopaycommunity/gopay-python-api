@@ -25,6 +25,15 @@ class TestPreauthorization:
 
         assert_api_error(response, 409, "PAYMENT_CAPTURE_DONE", 351)
 
+    def test_capture_authorization_partial(self, payments: Payments):
+        response = payments.capture_authorization_partial(
+            CAPTURED_PAYMENT_ID,
+            {"amount": 100, "items": [{"name": "Item01", "amount": 100, "count": 1}]},
+        )
+        logging.info(f"API Response: {response.json}")
+
+        assert_api_error(response, 409, "PAYMENT_CAPTURE_DONE", 351)
+
     def test_void_authorization(self, payments: Payments):
         response = payments.void_authorization(CAPTURED_PAYMENT_ID)
         logging.info(f"API Response: {response.json}")

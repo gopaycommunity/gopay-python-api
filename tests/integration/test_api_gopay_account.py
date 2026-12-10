@@ -25,6 +25,27 @@ class TestGopayAccount:
             assert instrument["group"] in body["groups"]
         assert instruments[PaymentInstrument.BANK_ACCOUNT]["enabledSwifts"]
 
+    def test_payment_instruments_all(self, payments: Payments, goid: str):
+        response = payments.get_payment_instruments_all(goid)
+        logging.info(response.json)
+
+        assert_succeeded(response)
+        body = response.json
+        # Unlike the per-currency endpoint, instruments are keyed by their name
+        instruments = body["enabledPaymentInstruments"]
+        assert PaymentInstrument.PAYMENT_CARD in instruments
+        assert PaymentInstrument.BANK_ACCOUNT in instruments
+        for instrument in instruments.values():
+            assert instrument["group"] in body["groups"]
+            assert instrument["currencies"]
+        assert instruments[PaymentInstrument.BANK_ACCOUNT]["enabledSwifts"]
+
+        # Instruments enabled for CZK are listed with CZK among their currencies
+        czk = payments.get_payment_instruments(goid, Currency.CZECH_CROWNS).json
+        for instrument in czk["enabledPaymentInstruments"]:
+            name = instrument["paymentInstrument"]
+            assert Currency.CZECH_CROWNS in instruments[name]["currencies"]
+
     def test_statement_generating(self, payments: Payments, goid: str):
         date_to = date.today() - timedelta(days=1)
         date_from = date_to - timedelta(weeks=8)

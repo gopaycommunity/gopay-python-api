@@ -3,39 +3,41 @@ import os
 import pytest
 
 import gopay
-from gopay.enums import BankSwiftCode, Currency, Language, PaymentInstrument
+from tests.integration.payloads import new_base_payment
+
+
+def sandbox_env(name: str) -> str:
+    """
+    A sandbox credential loaded by pytest-dotenv from tests/.sandbox.env (or set in the
+    environment). Fails the test, not skips it, so CI cannot pass without the sandbox.
+    """
+    value = os.getenv(name)
+    if not value:
+        pytest.fail(
+            f"Environment variable {name} is not set: integration tests need the GoPay "
+            "sandbox credentials from tests/.sandbox.env"
+        )
+    return value
 
 
 @pytest.fixture(scope="session")
 def goid() -> str:
-    goid = os.getenv("GOID")
-    if goid is not None:
-        return goid
-    raise TypeError("Could not find GOID env variable")
+    return sandbox_env("GOID")
 
 
 @pytest.fixture(scope="session")
 def client_id() -> str:
-    client_id = os.getenv("CLIENT_ID")
-    if client_id is not None:
-        return client_id
-    raise TypeError("Could not find CLIENT_ID env variable")
+    return sandbox_env("CLIENT_ID")
 
 
 @pytest.fixture(scope="session")
 def client_secret() -> str:
-    client_secret = os.getenv("CLIENT_SECRET")
-    if client_secret is not None:
-        return client_secret
-    raise TypeError("Could not find CLIENT_SECRET env variable")
+    return sandbox_env("CLIENT_SECRET")
 
 
 @pytest.fixture(scope="session")
 def gateway_url() -> str:
-    gateway_url = os.getenv("GATEWAY_URL")
-    if gateway_url is not None:
-        return gateway_url
-    raise TypeError("Could not find API_URL env variable")
+    return sandbox_env("GATEWAY_URL")
 
 
 @pytest.fixture(scope="class")
@@ -55,34 +57,4 @@ def payments(
 
 @pytest.fixture
 def base_payment() -> dict:
-    base_payment = {
-        "payer": {
-            "allowed_payment_instruments": [
-                PaymentInstrument.BANK_ACCOUNT,
-                PaymentInstrument.PAYMENT_CARD,
-            ],
-            "allowed_swifts": [
-                BankSwiftCode.CESKA_SPORITELNA,
-                BankSwiftCode.RAIFFEISENBANK,
-            ],
-            "default_swift": BankSwiftCode.CESKA_SPORITELNA,
-            "default_payment_instrument": PaymentInstrument.BANK_ACCOUNT,
-            "contact": {
-                "email": "test.test@gopay.cz",
-            },
-        },
-        "order_number": "6789",
-        "amount": "1900",
-        "currency": Currency.CZECH_CROWNS,
-        "order_description": "6789Description",
-        "lang": Language.CZECH,  # if lang is not specified, then default lang is used
-        "additional_params": [{"name": "AdditionalKey", "value": "AdditionalValue"}],
-        "items": [
-            {"name": "Item01", "amount": "1900", "count": "1"},
-        ],
-        "callback": {
-            "return_url": "https://eshop123.cz/return",
-            "notification_url": "https://eshop123.cz/notify",
-        },
-    }
-    return base_payment
+    return new_base_payment()
