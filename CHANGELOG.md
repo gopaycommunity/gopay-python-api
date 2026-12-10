@@ -23,11 +23,14 @@
 
 ## 2.3.1
 
-- Added QR payment feature (`Payments.get_qr_payment()`, `QrCodeFormat` enum)
 - Request timeout defaults to 3600 seconds and must be a positive integer
 - Network errors no longer raise, `Response` with `status_code` 0 is returned instead
 - Missing `access_token` in the OAuth response no longer raises
 - Bumped `requests` from 2.32.3 to 2.32.4
+
+## 2.3.0
+
+- Added QR payment feature (`Payments.get_qr_payment()`, `QrCodeFormat` enum)
 
 ## 2.2.6
 
