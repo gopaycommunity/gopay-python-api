@@ -1,6 +1,5 @@
 from gopay.api import GoPay
 from gopay.enums import ContentType, Language, TokenScope
-from gopay.http import ApiClient, Response
 
 
 class TestApi:
@@ -17,8 +16,11 @@ class TestApi:
             }
         )
 
-        assert isinstance(gopay, GoPay)
-        assert isinstance(gopay.api_client, ApiClient)
+        assert gopay.base_url == gateway_url
+        assert gopay.api_client.gateway_url == gateway_url
+        assert gopay.api_client.client_id == client_id
+        assert gopay.api_client.scope == TokenScope.ALL
+        assert gopay.api_client.token is not None
 
     def test_urls(
         self, client_id: str, client_secret: str, goid: str, gateway_url: str
@@ -95,5 +97,5 @@ class TestApi:
             "POST", "/payments/payment", ContentType.JSON, base_payment
         )
 
-        assert isinstance(response, Response)
         assert response.success
+        assert response.json["state"] == "CREATED"

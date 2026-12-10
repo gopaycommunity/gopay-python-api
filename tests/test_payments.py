@@ -1,6 +1,7 @@
 from datetime import datetime
 
 import pytest
+from pydantic import ValidationError
 
 import gopay
 from gopay.enums import Language, TokenScope
@@ -34,7 +35,6 @@ class TestPayments:
                 "gateway_url": gateway_url,
             }
         )
-        assert isinstance(payments, Payments)
         assert payments.gopay.api_client.token is not None
 
     def test_full_config(
@@ -51,8 +51,10 @@ class TestPayments:
                 "timeout": 300,
             }
         )
-        assert isinstance(payments, Payments)
         assert payments.gopay.api_client.token is not None
+        assert payments.gopay.config["scope"] == TokenScope.ALL
+        assert payments.gopay.config["language"] == Language.CZECH
+        assert payments.gopay.api_client.timeout == 300
 
     def test_camelcase_config(
         self, client_id: str, client_secret: str, goid: str, gateway_url: str
@@ -65,7 +67,9 @@ class TestPayments:
                 "gatewayUrl": gateway_url,
             }
         )
-        assert isinstance(payments, Payments)
+        assert payments.gopay.config["client_id"] == client_id
+        assert payments.gopay.config["client_secret"] == client_secret
+        assert payments.gopay.config["gateway_url"] == gateway_url
         assert payments.gopay.api_client.token is not None
 
     def test_with_services(
@@ -81,7 +85,6 @@ class TestPayments:
             {"logger": mock_logger, "cache": MockCache()},
         )
 
-        assert isinstance(payments, Payments)
         assert payments.gopay.api_client.token is not None
         assert isinstance(payments.gopay.api_client.cache, MockCache)
         assert payments.gopay.api_client.logger == mock_logger
@@ -140,7 +143,7 @@ class TestPayments:
         self, client_id: str, client_secret: str, goid: str, gateway_url: str
     ):
         """Timeout of 0 is rejected by Pydantic validation (must be > 0)."""
-        with pytest.raises(Exception):
+        with pytest.raises(ValidationError, match="timeout"):
             gopay.payments(
                 {
                     "client_id": client_id,
@@ -155,7 +158,7 @@ class TestPayments:
         self, client_id: str, client_secret: str, goid: str, gateway_url: str
     ):
         """Negative timeout is rejected by Pydantic validation (must be > 0)."""
-        with pytest.raises(Exception):
+        with pytest.raises(ValidationError, match="timeout"):
             gopay.payments(
                 {
                     "client_id": client_id,
