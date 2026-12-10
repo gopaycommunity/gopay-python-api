@@ -1,4 +1,5 @@
 import logging
+from datetime import date, timedelta
 
 from gopay import Payments
 from gopay.enums import Currency, StatementGeneratingFormat
@@ -15,9 +16,11 @@ class TestGopayAccount:
         assert "enabledPaymentInstruments" in response_body
 
     def test_statement_generating(self, payments: Payments, goid: str):
+        date_to = date.today() - timedelta(days=1)
+        date_from = date_to - timedelta(weeks=8)
         statement_request = {
-            "date_from": "2026-01-02",
-            "date_to": "2026-02-27",
+            "date_from": date_from.isoformat(),
+            "date_to": date_to.isoformat(),
             "goid": goid,
             "currency": Currency.CZECH_CROWNS,
             "format": StatementGeneratingFormat.CSV_A,
