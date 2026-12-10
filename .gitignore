@@ -17,4 +17,5 @@ venv/
 .venv/
 
 .coverage
+coverage.xml
 .pytest_cache/

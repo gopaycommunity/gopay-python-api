@@ -2,7 +2,7 @@
 
 ## Project
 
-GoPay's Python SDK (`gopay` on PyPI) — a thin wrapper over the GoPay Payments REST API (https://doc.gopay.com). Managed with Poetry (>= 2.0; metadata lives in the standard `[project]` table, Poetry-specific settings in `[tool.poetry]`); supports Python 3.9–3.15 (`requires-python = ">=3.9,<4.0"` in `pyproject.toml`, CI matrix 3.10–3.15 on `ubuntu-latest`, 3.9 on `ubuntu-24.04` (setup-python has no 3.9 build for 26.04) and on Windows, 3.9 jobs pin Poetry 2.2.1 because Poetry 2.3+ needs Python >= 3.10; keep the matrix and the `Programming Language :: Python :: 3.x` classifiers in sync).
+GoPay's Python SDK (`gopay` on PyPI) — a thin wrapper over the GoPay Payments REST API (https://doc.gopay.com). Managed with Poetry (>= 2.0; metadata lives in the standard `[project]` table, Poetry-specific settings in `[tool.poetry]`); supports Python 3.9–3.15 (`requires-python = ">=3.9,<4.0"` in `pyproject.toml`, CI matrix 3.10–3.15 on `ubuntu-latest`, 3.9 on `ubuntu-24.04` (setup-python has no 3.9 build for 26.04) and on Windows, 3.9 jobs pin Poetry 2.2.1 because Poetry 2.3+ needs Python >= 3.10; keep the matrix and the `Programming Language :: Python :: 3.x` classifiers in sync). The matrix runs Ruff, Pyright and the unit tests; the `integration` job runs unit + integration tests once (Ubuntu, Python 3.14) with coverage (Markdown summary in the job summary, `coverage.xml` artifact), and the `audit` job runs `pip-audit` over the locked runtime and dev dependencies (Python 3.14).
 
 ## Commands
 
@@ -49,7 +49,7 @@ Pluggable services (`gopay/services.py`): `AbstractCache` (`get_token`/`set_toke
 ## Conventions / gotchas
 
 - Version lives in two places: `pyproject.toml` (`[project].version`) and `gopay/utils.py` (`VERSION`, used in the default User-Agent). Bump both together.
-- Dev dependencies may need per-Python constraints when a fix drops old Pythons: `pytest` is `^9.0.3` on 3.10+ and `^8.3.3` on 3.9, transitive `filelock` is constrained separately for 3.10 and 3.11+ (one locked entry would otherwise cover a Python it does not support).
+- Dev dependencies may need per-Python constraints when a fix drops old Pythons: `pytest` is `^9.0.3` on 3.10+ and `^8.3.3` on 3.9, transitive `filelock` is constrained separately for 3.10 and 3.11+ (one locked entry would otherwise cover a Python it does not support). After changing them, `pip-audit` must stay clean for the CI audit Python.
 - `DEFAULT_TIMEOUT` (3600 s) is defined in `gopay/models.py` and reused by `api.py`/`http.py`.
 - `Response.has_succeed()` is deprecated in favor of the `success` property; `Payments.get_embedjs_url` is a property, not a method.
 - When adding an API method, also update the "Available methods" table in `README.md`.
