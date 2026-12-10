@@ -49,6 +49,7 @@ Pluggable services (`gopay/services.py`): `AbstractCache` (`get_token`/`set_toke
 ## Conventions / gotchas
 
 - Version lives in two places: `pyproject.toml` (`[project].version`) and `gopay/utils.py` (`VERSION`, used in the default User-Agent). Bump both together.
+- Dev dependencies may need per-Python constraints when a fix drops old Pythons: `pytest` is `^9.0.3` on 3.10+ and `^8.3.3` on 3.9, transitive `filelock` is constrained separately for 3.10 and 3.11+ (one locked entry would otherwise cover a Python it does not support).
 - `DEFAULT_TIMEOUT` (3600 s) is defined in `gopay/models.py` and reused by `api.py`/`http.py`.
 - `Response.has_succeed()` is deprecated in favor of the `success` property; `Payments.get_embedjs_url` is a property, not a method.
 - When adding an API method, also update the "Available methods" table in `README.md`.

@@ -37,7 +37,11 @@ requires-poetry = ">=2.0"
 packages = [{include = "gopay"}]
 
 [tool.poetry.group.dev.dependencies]
-pytest = "^8.3.3"
+# pytest 9 (fixes CVE-2025-71176) requires Python 3.10; 8.x is the last for 3.9
+pytest = [
+  {version = "^9.0.3", python = ">=3.10"},
+  {version = "^8.3.3", python = "<3.10"},
+]
 pytest-cov = "^7.1"
 pytest-dotenv = "^0.5.2"
 pyright = {version = "^1.1.408", extras = ["nodejs"]}
@@ -45,6 +49,12 @@ ruff = "~0.17.3"
 types-requests = "^2.31.0"
 types-deprecated = "^1.2.9"
 pre-commit = "^4.0"
+# Transitive (pre-commit -> virtualenv): versions fixing known advisories need 3.11,
+# 3.10 stays on the last compatible release (otherwise one entry is locked for both)
+filelock = [
+  {version = ">=4.3.0", python = ">=3.11"},
+  {version = "~4.1", python = "~3.10"},
+]
 
 [tool.pytest.ini_options]
 addopts = [
