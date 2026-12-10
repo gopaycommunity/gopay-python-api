@@ -1,12 +1,14 @@
 from datetime import datetime
 
 import pytest
+
 import gopay
 from gopay.enums import Language, TokenScope
 from gopay.http import AccessToken, Request, Response
 from gopay.models import DEFAULT_TIMEOUT
 from gopay.payments import Payments
 from gopay.services import AbstractCache
+
 
 def mock_logger(request: Request, response: Response) -> None:
     pass
@@ -46,7 +48,7 @@ class TestPayments:
                 "gateway_url": gateway_url,
                 "scope": TokenScope.ALL,
                 "language": Language.CZECH,
-                "timeout": 300
+                "timeout": 300,
             }
         )
         assert isinstance(payments, Payments)
@@ -90,7 +92,7 @@ class TestPayments:
     def test_default_timeout(
         self, client_id: str, client_secret: str, goid: str, gateway_url: str
     ):
-        """When no timeout is specified, the default value from DEFAULT_TIMEOUT is used."""
+        """When no timeout is specified, the default from DEFAULT_TIMEOUT is used."""
         payments = gopay.payments(
             {
                 "client_id": client_id,
@@ -163,4 +165,3 @@ class TestPayments:
                     "timeout": -10,
                 }
             )
-

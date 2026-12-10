@@ -1,7 +1,8 @@
 from __future__ import annotations
 
+from typing import ClassVar, Optional
+
 from pydantic import BaseModel, ConfigDict, Field
-from typing import Optional
 
 from gopay import enums
 
@@ -9,7 +10,9 @@ DEFAULT_TIMEOUT = 3600
 
 
 class GopayModel(BaseModel):
-    model_config = ConfigDict(use_enum_values=True, extra="forbid")
+    model_config: ClassVar[ConfigDict] = ConfigDict(
+        use_enum_values=True, extra="forbid"
+    )
 
 
 class GopayConfig(GopayModel):
@@ -20,7 +23,10 @@ class GopayConfig(GopayModel):
     timeout: int = Field(
         default=DEFAULT_TIMEOUT,
         gt=0,
-        description="Request timeout in seconds. Must be a positive integer. Defaults to 30 seconds.",
+        description=(
+            "Request timeout in seconds. Must be a positive integer. "
+            "Defaults to 3600 seconds."
+        ),
     )
     scope: enums.TokenScope = enums.TokenScope.ALL
     language: enums.Language = enums.Language.CZECH

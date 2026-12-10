@@ -1,11 +1,16 @@
 from __future__ import annotations
 
-from gopay.api import GoPay
-from gopay.models import GopayConfig
-from gopay.payments import Payments
+from typing import Any
+
+# Redundant aliases mark these names as explicit re-exports for type checkers
+from gopay.api import GoPay as GoPay
+from gopay.models import GopayConfig as GopayConfig
+from gopay.payments import Payments as Payments
 
 
-def payments(config: dict, services: dict | None = None) -> Payments:
+def payments(
+    config: dict[str, Any], services: dict[str, Any] | None = None
+) -> Payments:
     """
     Recommended way of initating the GoPay SDK. This methods handles configuration
     validation and if needed, conversion from camelCase to snake_case
