@@ -48,7 +48,6 @@ pre-commit = "^4.0"
 
 [tool.pytest.ini_options]
 addopts = [
-  "--log-cli-level=INFO",
   "--strict-config",
   "--strict-markers",
   "--cov=gopay",
@@ -57,6 +56,9 @@ addopts = [
 # Any warning (e.g. a DeprecationWarning from a dependency) fails the test run.
 filterwarnings = ["error"]
 xfail_strict = true
+# Logs (incl. the API responses logged by integration tests) are captured and shown
+# only for failed tests; run with `--log-cli-level=INFO` to stream them live.
+log_level = "INFO"
 env_files = [
   "tests/.sandbox.env",
 ]

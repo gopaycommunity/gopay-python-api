@@ -54,5 +54,4 @@ jobs:
       - name: Type check with Pyright
         run: poetry run pyright
       - name: Test with pytest
-        run: |
-          poetry run pytest tests/ --log-cli-level=WARN
+        run: poetry run pytest tests/

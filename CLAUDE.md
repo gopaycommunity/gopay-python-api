@@ -9,6 +9,7 @@ GoPay's Python SDK (`gopay` on PyPI) — a thin wrapper over the GoPay Payments 
 ```bash
 poetry install                       # install deps incl. dev group
 poetry run pytest tests/             # run all tests (adds --cov=gopay --cov-branch automatically)
+poetry run pytest tests/ --log-cli-level=INFO   # also stream logs live (API responses logged by tests)
 poetry run pytest tests/test_api_payment.py::TestPayments::test_create_payment   # single test
 poetry run ruff check .                                                           # lint (E, F, I, UP; config in pyproject.toml)
 poetry run ruff check . --fix                                                     # apply safe lint fixes (incl. import sorting)
