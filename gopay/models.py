@@ -25,7 +25,7 @@ class GopayConfig(GopayModel):
         gt=0,
         description=(
             "Request timeout in seconds. Must be a positive integer. "
-            "Defaults to 30 seconds."
+            "Defaults to 3600 seconds."
         ),
     )
     scope: enums.TokenScope = enums.TokenScope.ALL
