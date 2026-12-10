@@ -29,7 +29,9 @@ class TestRecurrence:
         assert response_body["recurrence"]["recurrence_cycle"] == Recurrence.WEEKLY
         assert response_body["recurrence"]["recurrence_state"] == "REQUESTED"
 
-    def create_ondemand_recurrent_payment(self, payments: Payments, base_payment: dict):
+    def test_create_ondemand_recurrent_payment(
+        self, payments: Payments, base_payment: dict
+    ):
         base_payment.update(
             {
                 "recurrence": {

@@ -29,12 +29,13 @@ class TestPreauthorization:
         assert error_dict["error_name"] == "PAYMENT_CAPTURE_DONE"
 
     def test_void_authorization(self, payments: Payments):
+        # The preauthorization of this payment is already captured.
         payment_id = 3192064499
 
-        response = payments.capture_authorization(payment_id)
+        response = payments.void_authorization(payment_id)
         response_body = response.json
         logging.info(f"API Response: {response_body}")
 
         assert "errors" in response_body
         error_dict = response_body["errors"][0]
-        assert error_dict["error_name"] == "PAYMENT_CAPTURE_DONE"
+        assert error_dict["error_name"] == "PAYMENT_AUTH_VOID_FAILED"
