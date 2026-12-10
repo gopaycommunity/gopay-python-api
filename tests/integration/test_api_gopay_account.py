@@ -1,19 +1,29 @@
+import csv
 import logging
 from datetime import date, timedelta
 
 from gopay import Payments
-from gopay.enums import Currency, StatementGeneratingFormat
+from gopay.enums import Currency, PaymentInstrument, StatementGeneratingFormat
+from tests.integration.assertions import assert_succeeded
 
 
 class TestGopayAccount:
     def test_payment_instruments(self, payments: Payments, goid: str):
         response = payments.get_payment_instruments(goid, Currency.CZECH_CROWNS)
-        assert response.success
-        response_body = response.json
-        logging.info(response_body)
+        logging.info(response.json)
 
-        assert "errors" not in response_body
-        assert "enabledPaymentInstruments" in response_body
+        assert_succeeded(response)
+        body = response.json
+        assert body["groups"]
+        instruments = {
+            i["paymentInstrument"]: i for i in body["enabledPaymentInstruments"]
+        }
+        # Instruments the other tests pay with
+        assert PaymentInstrument.PAYMENT_CARD in instruments
+        assert PaymentInstrument.BANK_ACCOUNT in instruments
+        for instrument in instruments.values():
+            assert instrument["group"] in body["groups"]
+        assert instruments[PaymentInstrument.BANK_ACCOUNT]["enabledSwifts"]
 
     def test_statement_generating(self, payments: Payments, goid: str):
         date_to = date.today() - timedelta(days=1)
@@ -27,9 +37,27 @@ class TestGopayAccount:
         }
 
         response = payments.get_account_statement(statement_request)
-        assert response.success
+        logging.info(response)
 
-        statement = response.raw_body.decode("utf-8")
-        logging.info(statement)
-
-        assert "errors" not in statement
+        assert_succeeded(response)
+        # CSV, not JSON
+        assert response.json == {}
+        header, *rows = csv.reader(
+            response.raw_body.decode("utf-8").splitlines(), delimiter=";"
+        )
+        # Column names follow Accept-Language (cs-CZ for the default language)
+        assert header == [
+            "ID pohybu",
+            "Datum",
+            "Typ",
+            "Protistrana",
+            "ID objednávky/VS",
+            "Částka",
+            "Počáteční stav",
+            "Koncový stav",
+            "Měna",
+            "ID Referenčního pohybu",
+        ]
+        for row in rows:
+            assert len(row) == len(header)
+            assert row[header.index("Měna")] == Currency.CZECH_CROWNS

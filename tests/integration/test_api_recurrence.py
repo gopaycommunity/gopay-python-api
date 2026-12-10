@@ -2,11 +2,16 @@ import logging
 
 from gopay import Payments
 from gopay.enums import Recurrence
+from tests.integration.assertions import assert_api_error, assert_payment_created
+
+# Recurrent payments whose recurrence has been stopped
+STOPPED_RECURRENCE_PAYMENT_ID = 3252157272
+STOPPED_ON_DEMAND_PAYMENT_ID = 3310523762
 
 
 class TestRecurrence:
     def test_create_auto_recurrent_payment(
-        self, payments: Payments, base_payment: dict
+        self, payments: Payments, base_payment: dict, goid: str, gateway_url: str
     ):
         base_payment.update(
             {
@@ -19,18 +24,18 @@ class TestRecurrence:
         )
 
         response = payments.create_payment(base_payment)
-        assert response.success
-        response_body = response.json
-        logging.info(f"API Response: {response_body}")
+        logging.info(f"API Response: {response.json}")
 
-        assert "errors" not in response_body
-        assert "id" in response_body
-        assert response_body["state"] == "CREATED"
-        assert response_body["recurrence"]["recurrence_cycle"] == Recurrence.WEEKLY
-        assert response_body["recurrence"]["recurrence_state"] == "REQUESTED"
+        body = assert_payment_created(response, base_payment, goid, gateway_url)
+        assert body["recurrence"] == {
+            "recurrence_cycle": Recurrence.WEEKLY,
+            "recurrence_period": 1,
+            "recurrence_date_to": "2099-12-31",
+            "recurrence_state": "REQUESTED",
+        }
 
     def test_create_ondemand_recurrent_payment(
-        self, payments: Payments, base_payment: dict
+        self, payments: Payments, base_payment: dict, goid: str, gateway_url: str
     ):
         base_payment.update(
             {
@@ -42,29 +47,22 @@ class TestRecurrence:
         )
 
         response = payments.create_payment(base_payment)
-        assert response.success
-        response_body = response.json
-        logging.info(f"API Response: {response_body}")
+        logging.info(f"API Response: {response.json}")
 
-        assert "errors" not in response_body
-        assert "id" in response_body
-        assert response_body["state"] == "CREATED"
-        assert response_body["recurrence"]["recurrence_cycle"] == Recurrence.ON_DEMAND
-        assert response_body["recurrence"]["recurrence_state"] == "REQUESTED"
+        body = assert_payment_created(response, base_payment, goid, gateway_url)
+        assert body["recurrence"] == {
+            "recurrence_cycle": Recurrence.ON_DEMAND,
+            "recurrence_date_to": "2099-12-31",
+            "recurrence_state": "REQUESTED",
+        }
 
     def test_void_recurrence(self, payments: Payments):
-        payment_id = 3252157272
+        response = payments.void_recurrence(STOPPED_RECURRENCE_PAYMENT_ID)
+        logging.info(f"API Response: {response.json}")
 
-        response = payments.void_recurrence(payment_id)
-        response_body = response.json
-        logging.info(f"API Response: {response_body}")
-
-        assert "errors" in response_body
-        error_dict = response_body["errors"][0]
-        assert error_dict["error_name"] == "PAYMENT_RECURRENCE_STOPPED"
+        assert_api_error(response, 409, "PAYMENT_RECURRENCE_STOPPED", 342)
 
     def test_create_next_ondemand_payment(self, payments: Payments):
-        payment_id = 3310523762
         next_payment = {
             "amount": "4000",
             "currency": "CZK",
@@ -75,10 +73,9 @@ class TestRecurrence:
             ],
         }
 
-        response = payments.create_recurrence(payment_id, next_payment)
-        response_body = response.json
-        logging.info(f"API Response: {response_body}")
+        response = payments.create_recurrence(
+            STOPPED_ON_DEMAND_PAYMENT_ID, next_payment
+        )
+        logging.info(f"API Response: {response.json}")
 
-        assert "errors" in response_body
-        error_dict = response_body["errors"][0]
-        assert error_dict["error_name"] == "PAYMENT_RECURRENCE_STOPPED"
+        assert_api_error(response, 409, "PAYMENT_RECURRENCE_STOPPED", 342)

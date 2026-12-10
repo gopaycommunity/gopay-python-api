@@ -9,6 +9,7 @@ import gopay
 from gopay.api import GoPay
 from gopay.enums import ContentType, Language, TokenScope
 from gopay.http import ApiClient, Request
+from tests.integration.assertions import assert_payment_created
 
 
 class TestClient:
@@ -58,8 +59,7 @@ class TestClient:
             "POST", "/payments/payment", ContentType.JSON, base_payment
         )
 
-        assert response.success
-        assert response.json["state"] == "CREATED"
+        assert_payment_created(response, base_payment, goid, gateway_url)
 
     def test_api_client_send_request(
         self,
@@ -81,5 +81,4 @@ class TestClient:
 
         response = api_client.send_request(request)
 
-        assert response.success
-        assert response.json["state"] == "CREATED"
+        assert_payment_created(response, base_payment, goid, gateway_url)

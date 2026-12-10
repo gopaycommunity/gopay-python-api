@@ -6,6 +6,7 @@ import pytest
 
 from gopay import Payments
 from gopay.enums import QrCodeFormat
+from tests.integration.assertions import assert_payment_created, assert_succeeded
 
 
 class TestQrPayment:
@@ -19,20 +20,17 @@ class TestQrPayment:
 
     _payment_id: int | str
 
-    def test_create_payment_for_qr(self, payments: Payments, base_payment: dict):
+    def test_create_payment_for_qr(
+        self, payments: Payments, base_payment: dict, goid: str, gateway_url: str
+    ):
         """
         Creates a standard payment that will be used for subsequent QR payment tests.
         Stores the payment id on the class so the other tests can re-use it.
         """
         response = payments.create_payment(base_payment)
-        assert response.success, f"Payment creation failed: {response.json}"
+        logging.info(f"Created payment: {response.json}")
 
-        body = response.json
-        logging.info(f"Created payment: {body}")
-
-        assert "errors" not in body
-        assert "id" in body
-        assert body["state"] == "CREATED"
+        body = assert_payment_created(response, base_payment, goid, gateway_url)
 
         # Store the payment id for the other tests in this class
         TestQrPayment._payment_id = body["id"]
@@ -47,10 +45,8 @@ class TestQrPayment:
         response = payments.get_qr_payment(payment_id)
 
         logging.info(f"QR payment response (default format): {response.json}")
-        assert response.success, f"QR payment request failed: {response.json}"
-
+        assert_succeeded(response)
         body = response.json
-        assert "errors" not in body
         assert "amount" in body
         assert "currency" in body
         assert "qr_code" in body
@@ -70,10 +66,8 @@ class TestQrPayment:
         response = payments.get_qr_payment(payment_id, format=QrCodeFormat.PNG)
 
         logging.info(f"QR payment response (PNG): {response.json}")
-        assert response.success, f"QR payment PNG request failed: {response.json}"
-
+        assert_succeeded(response)
         body = response.json
-        assert "errors" not in body
         assert "qr_code" in body
 
     @pytest.mark.skip(reason="QR payment not enabled for this sandbox merchant account")
@@ -85,10 +79,8 @@ class TestQrPayment:
         response = payments.get_qr_payment(payment_id, format=QrCodeFormat.SVG)
 
         logging.info(f"QR payment response (SVG): {response.json}")
-        assert response.success, f"QR payment SVG request failed: {response.json}"
-
+        assert_succeeded(response)
         body = response.json
-        assert "errors" not in body
         assert "qr_code" in body
 
     @pytest.mark.skip(reason="QR payment not enabled for this sandbox merchant account")
@@ -98,7 +90,7 @@ class TestQrPayment:
         """
         payment_id = TestQrPayment._payment_id
         response = payments.get_qr_payment(payment_id)
-        assert response.success
+        assert_succeeded(response)
 
         body = response.json
         assert "recipient" in body

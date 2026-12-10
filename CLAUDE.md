@@ -29,7 +29,7 @@ pytest runs with `filterwarnings = ["error"]`, `--strict-markers`, `--strict-con
 ### Unit and integration tests
 
 - `tests/unit/` runs offline. An autouse `transport` fixture (`tests/unit/fakes.py`, `FakeTransport`) replaces `requests.request`, records every request and answers with queued responses (`transport.queue(...)`, `transport.queue_token(...)`; a valid token and `200 {}` by default, an `Exception` in the queue is raised). Constructing `ApiClient` (and therefore `GoPay` / `gopay.payments(...)`) requests an OAuth token in `__post_init__`, so the token request is always the first recorded one; use `transport.api_requests` / `transport.last` for the rest. New SDK behavior (endpoints, headers, config) gets a unit test here.
-- `tests/integration/` calls the real GoPay sandbox: `pytest-dotenv` loads `tests/.sandbox.env` (`GOID`, `CLIENT_ID`, `CLIENT_SECRET`, `GATEWAY_URL`) and fixtures in `tests/integration/conftest.py` build a real client. Several tests assert against hardcoded sandbox payment IDs and their expected states/errors, and tests that create payments create real sandbox payments.
+- `tests/integration/` calls the real GoPay sandbox: `pytest-dotenv` loads `tests/.sandbox.env` (`GOID`, `CLIENT_ID`, `CLIENT_SECRET`, `GATEWAY_URL`) and fixtures in `tests/integration/conftest.py` build a real client. Several tests assert against hardcoded sandbox payment IDs and their expected states/errors, and tests that create payments create real sandbox payments. Check responses with the helpers in `tests/integration/assertions.py` (`assert_succeeded`, `assert_api_error`, `assert_payment_created`), not just `"errors" not in response.json`.
 
 ## Architecture
 

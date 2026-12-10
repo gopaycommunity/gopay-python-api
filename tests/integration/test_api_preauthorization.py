@@ -1,41 +1,32 @@
 import logging
 
 from gopay import Payments
+from tests.integration.assertions import assert_api_error, assert_payment_created
+
+# Preauthorized payment whose preauthorization has already been captured
+CAPTURED_PAYMENT_ID = 3192064499
 
 
 class TestPreauthorization:
-    def test_create_preauthorized_payment(self, payments: Payments, base_payment: dict):
+    def test_create_preauthorized_payment(
+        self, payments: Payments, base_payment: dict, goid: str, gateway_url: str
+    ):
         base_payment.update({"preauthorization": True})
 
         response = payments.create_payment(base_payment)
-        assert response.success
-        response_body = response.json
-        logging.info(f"API Response: {response_body}")
+        logging.info(f"API Response: {response.json}")
 
-        assert "errors" not in response_body
-        assert "id" in response_body
-        assert response_body["state"] == "CREATED"
-        assert response_body["preauthorization"]["state"] == "REQUESTED"
+        body = assert_payment_created(response, base_payment, goid, gateway_url)
+        assert body["preauthorization"] == {"requested": True, "state": "REQUESTED"}
 
     def test_capture_authorization(self, payments: Payments):
-        payment_id = 3192064499
+        response = payments.capture_authorization(CAPTURED_PAYMENT_ID)
+        logging.info(f"API Response: {response.json}")
 
-        response = payments.capture_authorization(payment_id)
-        response_body = response.json
-        logging.info(f"API Response: {response_body}")
-
-        assert "errors" in response_body
-        error_dict = response_body["errors"][0]
-        assert error_dict["error_name"] == "PAYMENT_CAPTURE_DONE"
+        assert_api_error(response, 409, "PAYMENT_CAPTURE_DONE", 351)
 
     def test_void_authorization(self, payments: Payments):
-        # The preauthorization of this payment is already captured.
-        payment_id = 3192064499
+        response = payments.void_authorization(CAPTURED_PAYMENT_ID)
+        logging.info(f"API Response: {response.json}")
 
-        response = payments.void_authorization(payment_id)
-        response_body = response.json
-        logging.info(f"API Response: {response_body}")
-
-        assert "errors" in response_body
-        error_dict = response_body["errors"][0]
-        assert error_dict["error_name"] == "PAYMENT_AUTH_VOID_FAILED"
+        assert_api_error(response, 409, "PAYMENT_AUTH_VOID_FAILED", 352)

@@ -25,6 +25,7 @@
 - Test logs (API responses) are shown only for failed tests, `--log-cli-level=INFO` streams them live
 - Split tests into offline unit tests (`tests/unit`) and integration tests against the GoPay sandbox (`tests/integration`)
 - Added unit tests with a fake HTTP transport: URL and headers, JSON and form bodies, every endpoint, `create_payment` defaults, config conversion and validation, token request, caching and renewal, network errors and custom logger and cache
+- Integration tests check status codes, error names and codes and response content (created payment matches the request, recurrence and preauthorization, card details, payment instruments, refund history, CSV account statement) instead of only the absence of an `errors` key
 - Updated sandbox test data (account statement date range, on-demand recurrence payment ID)
 - README: minimum Python version fixed to 3.9, Pydantic mentioned as a required dependency, added local development instructions
 
