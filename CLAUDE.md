@@ -9,8 +9,10 @@ GoPay's Python SDK (`gopay` on PyPI) — a thin wrapper over the GoPay Payments 
 ```bash
 poetry install                       # install deps incl. dev group
 poetry run pytest tests/             # run all tests (adds --cov=gopay --cov-branch automatically)
+poetry run pytest tests/unit/        # offline unit tests only
+poetry run pytest tests/integration/ # integration tests against the GoPay sandbox
 poetry run pytest tests/ --log-cli-level=INFO   # also stream logs live (API responses logged by tests)
-poetry run pytest tests/test_api_payment.py::TestPayments::test_create_payment   # single test
+poetry run pytest tests/integration/test_api_payment.py::TestPayments::test_create_payment   # single test
 poetry run ruff check .                                                           # lint (E, F, I, UP; config in pyproject.toml)
 poetry run ruff check . --fix                                                     # apply safe lint fixes (incl. import sorting)
 poetry run ruff format --check .                                                  # check formatting (CI)
@@ -20,13 +22,14 @@ poetry run pre-commit install                                                   
 poetry run pre-commit run --all-files                                             # run all hooks over the repo
 ```
 
-Pre-commit hooks for Ruff and Pyright are `repo: local` and run via `poetry run`, so tool versions come from `poetry.lock` — don't switch them to the upstream mirror repos (that would pin versions twice). Tests are intentionally not a hook (they hit the network).
+Pre-commit hooks for Ruff and Pyright are `repo: local` and run via `poetry run`, so tool versions come from `poetry.lock` — don't switch them to the upstream mirror repos (that would pin versions twice). Tests are intentionally not a hook (integration tests hit the network).
 
 pytest runs with `filterwarnings = ["error"]`, `--strict-markers`, `--strict-config` and `xfail_strict = true`: any warning fails the run (use `pytest.deprecated_call()` / `pytest.warns()` where a warning is expected), and a known bug marked `xfail` must be unmarked once fixed.
 
-### Tests hit the real GoPay sandbox
+### Unit and integration tests
 
-Almost all tests are integration tests: `pytest-dotenv` loads `tests/.sandbox.env` (`GOID`, `CLIENT_ID`, `CLIENT_SECRET`, `GATEWAY_URL`) and fixtures in `tests/conftest.py` build a real client. Constructing `ApiClient` (and therefore `GoPay` / `gopay.payments(...)`) immediately requests an OAuth token in `__post_init__`, so even "construction" tests need network access. Several tests assert against hardcoded sandbox payment IDs and their expected states/errors. Only `test_services.py` and parts of `test_http.py` are pure unit tests.
+- `tests/unit/` runs offline. An autouse `transport` fixture (`tests/unit/fakes.py`, `FakeTransport`) replaces `requests.request`, records every request and answers with queued responses (`transport.queue(...)`, `transport.queue_token(...)`; a valid token and `200 {}` by default, an `Exception` in the queue is raised). Constructing `ApiClient` (and therefore `GoPay` / `gopay.payments(...)`) requests an OAuth token in `__post_init__`, so the token request is always the first recorded one; use `transport.api_requests` / `transport.last` for the rest. New SDK behavior (endpoints, headers, config) gets a unit test here.
+- `tests/integration/` calls the real GoPay sandbox: `pytest-dotenv` loads `tests/.sandbox.env` (`GOID`, `CLIENT_ID`, `CLIENT_SECRET`, `GATEWAY_URL`) and fixtures in `tests/integration/conftest.py` build a real client. Several tests assert against hardcoded sandbox payment IDs and their expected states/errors, and tests that create payments create real sandbox payments.
 
 ## Architecture
 

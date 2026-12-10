@@ -4,7 +4,6 @@ import pytest
 
 import gopay
 from gopay.enums import BankSwiftCode, Currency, Language, PaymentInstrument
-from gopay.http import Request, Response
 
 
 @pytest.fixture(scope="session")
@@ -95,15 +94,3 @@ def base_payment() -> dict:
         },
     }
     return base_payment
-
-
-@pytest.fixture
-def mock_request() -> Request:
-    request = Request(method="test", path="/test")
-    return request
-
-
-@pytest.fixture
-def mock_response() -> Response:
-    response = Response(raw_body=b"test", json={}, status_code=0)
-    return response

@@ -1,0 +1,290 @@
+from datetime import datetime, timedelta
+from typing import Any
+
+import pytest
+import requests
+
+from gopay.enums import ContentType, TokenScope
+from gopay.http import AccessToken, ApiClient, Request, Response
+from gopay.services import DefaultCache
+from tests.unit.fakes import (
+    GATEWAY_URL,
+    TOKEN_PATH,
+    FakeTransport,
+    make_response,
+    token_response,
+)
+
+
+class TestHttp:
+    def test_request_defaults(self):
+        request = Request("GET", "/test")
+
+        assert request.content_type is None
+        assert request.headers is None
+        assert request.body is None
+        assert request.params is None
+        assert request.basic_auth is False
+
+    @pytest.mark.parametrize(
+        ("status_code", "success"),
+        [
+            pytest.param(
+                0,
+                False,
+                marks=pytest.mark.xfail(
+                    reason="Bug: status 0 (network error) is reported as success"
+                ),
+            ),
+            (200, True),
+            (204, True),
+            (399, True),
+            (400, False),
+            (500, False),
+        ],
+    )
+    def test_response_success(self, status_code: int, success: bool):
+        response = Response(b"", {}, status_code=status_code)
+
+        assert response.success is success
+
+    def test_response_has_succeed_is_deprecated(self):
+        response = Response(b"", {}, status_code=200)
+
+        with pytest.deprecated_call():
+            assert response.has_succeed() is True
+
+    def test_response_str_decodes_utf8(self):
+        response = Response("Žluťoučký kůň".encode(), {}, status_code=200)
+
+        assert str(response) == "Žluťoučký kůň"
+
+    def test_response_str_falls_back_to_windows_1250(self):
+        response = Response("Žluťoučký kůň".encode("windows-1250"), {}, 200)
+
+        assert str(response) == "Žluťoučký kůň"
+
+    def test_access_token_fresh(self):
+        token = AccessToken("test_token", datetime.now(), TokenScope.ALL)
+
+        assert not token.is_expired
+        assert str(token) == "test_token"
+
+    def test_access_token_expired_after_30_minutes(self):
+        last_updated = datetime.now() - timedelta(minutes=31)
+        token = AccessToken("test_token", last_updated, TokenScope.ALL)
+
+        assert token.is_expired
+
+
+def make_client(**kwargs: Any) -> ApiClient:
+    return ApiClient(
+        "client-id", "client-secret", GATEWAY_URL, TokenScope.ALL, **kwargs
+    )
+
+
+class TestApiClientToken:
+    def test_token_request(self, transport: FakeTransport):
+        make_client(timeout=30)
+
+        [request] = transport.token_requests
+        assert request.method.upper() == "POST"
+        assert request.url == GATEWAY_URL + TOKEN_PATH
+        assert request.auth == ("client-id", "client-secret")
+        assert request.data == {
+            "grant_type": "client_credentials",
+            "scope": TokenScope.ALL,
+        }
+        assert request.json is None
+        assert "Authorization" not in request.headers
+        assert request.timeout == 30
+
+    def test_token_is_cached_under_client_key(self, transport: FakeTransport):
+        api_client = make_client()
+
+        key = f"client-id-{GATEWAY_URL}-{TokenScope.ALL}"
+        assert api_client.client == key
+        cached = api_client.cache.get_token(key)
+        assert cached is not None
+        assert cached.token == "test-token"
+        assert cached.scope == TokenScope.ALL
+
+    def test_cached_token_is_reused(self, transport: FakeTransport):
+        api_client = make_client()
+
+        api_client.send_request(Request("GET", "/first"))
+        api_client.send_request(Request("GET", "/second"))
+
+        assert len(transport.token_requests) == 1
+        assert [r.headers["Authorization"] for r in transport.api_requests] == [
+            "Bearer test-token",
+            "Bearer test-token",
+        ]
+
+    def test_expired_token_is_renewed(self, transport: FakeTransport):
+        api_client = make_client()
+        expired = AccessToken("old-token", datetime.now() - timedelta(hours=1), "x")
+        api_client.cache.set_token(api_client.client, expired)
+        transport.queue_token(token_response("new-token"))
+
+        api_client.send_request(Request("GET", "/test"))
+
+        assert len(transport.token_requests) == 2
+        assert transport.last.headers["Authorization"] == "Bearer new-token"
+
+    def test_token_from_custom_cache_skips_token_request(
+        self, transport: FakeTransport
+    ):
+        cache = DefaultCache()
+        key = f"client-id-{GATEWAY_URL}-{TokenScope.ALL}"
+        cache.set_token(key, AccessToken("cached-token", datetime.now(), "x"))
+
+        api_client = make_client(cache=cache)
+        api_client.send_request(Request("GET", "/test"))
+
+        assert transport.token_requests == []
+        assert transport.last.headers["Authorization"] == "Bearer cached-token"
+
+    @pytest.mark.parametrize(
+        "answer",
+        [
+            make_response(401, {"errors": [{"error_name": "AUTH_WRONG_CREDENTIALS"}]}),
+            make_response(200, {"token_type": "bearer"}),
+            make_response(200, b"not json"),
+            requests.ConnectionError("connection refused"),
+        ],
+        ids=["unauthorized", "missing-access-token", "invalid-json", "network-error"],
+    )
+    def test_failed_token_request(self, transport: FakeTransport, answer: Any):
+        transport.queue_token(answer)
+
+        api_client = make_client()
+
+        assert api_client.cache.get_token(api_client.client) is None
+
+    def test_failed_token_is_requested_again(self, transport: FakeTransport):
+        transport.queue_token(make_response(500))
+        api_client = make_client()
+
+        assert api_client.token is not None
+        assert len(transport.token_requests) == 2
+
+
+class TestApiClientSendRequest:
+    def test_json_body(self, transport: FakeTransport):
+        api_client = make_client(timeout=42)
+
+        api_client.send_request(
+            Request(
+                "POST",
+                "/payments/payment",
+                ContentType.JSON,
+                headers={"Accept": "application/json"},
+                body={"amount": 100},
+                params={"x": "y"},
+            )
+        )
+
+        request = transport.last
+        assert request.method == "POST"
+        assert request.url == GATEWAY_URL + "/payments/payment"
+        assert request.json == {"amount": 100}
+        assert request.data is None
+        assert request.params == {"x": "y"}
+        assert request.auth is None
+        assert request.timeout == 42
+        assert request.headers == {
+            "Accept": "application/json",
+            "Authorization": "Bearer test-token",
+        }
+
+    def test_form_body(self, transport: FakeTransport):
+        api_client = make_client()
+
+        api_client.send_request(
+            Request("POST", "/refund", ContentType.FORM, body={"amount": 100})
+        )
+
+        assert transport.last.data == {"amount": 100}
+        assert transport.last.json is None
+
+    def test_no_content_type_sends_no_body(self, transport: FakeTransport):
+        api_client = make_client()
+
+        api_client.send_request(Request("POST", "/void", body={"ignored": True}))
+
+        assert transport.last.data is None
+        assert transport.last.json is None
+
+    def test_json_response(self, transport: FakeTransport):
+        transport.queue(make_response(200, {"id": 1, "state": "CREATED"}))
+        api_client = make_client()
+
+        response = api_client.send_request(Request("GET", "/test"))
+
+        assert response.status_code == 200
+        assert response.success
+        assert response.json == {"id": 1, "state": "CREATED"}
+        assert response.raw_body == b'{"id": 1, "state": "CREATED"}'
+
+    def test_error_response(self, transport: FakeTransport):
+        errors = {"errors": [{"error_code": 111, "error_name": "INVALID"}]}
+        transport.queue(make_response(409, errors))
+        api_client = make_client()
+
+        response = api_client.send_request(Request("GET", "/test"))
+
+        assert response.status_code == 409
+        assert not response.success
+        assert response.json == errors
+
+    def test_non_json_response(self, transport: FakeTransport):
+        transport.queue(make_response(200, b"a;b;c\n1;2;3\n"))
+        api_client = make_client()
+
+        response = api_client.send_request(Request("GET", "/statement"))
+
+        assert response.success
+        assert response.json == {}
+        assert response.raw_body == b"a;b;c\n1;2;3\n"
+
+    @pytest.mark.parametrize(
+        "error",
+        [
+            requests.ConnectionError("connection refused"),
+            requests.Timeout("timed out"),
+            requests.exceptions.SSLError("bad certificate"),
+        ],
+        ids=["connection", "timeout", "ssl"],
+    )
+    def test_network_error_does_not_raise(
+        self, transport: FakeTransport, error: Exception
+    ):
+        api_client = make_client()
+        transport.queue(error)
+
+        response = api_client.send_request(Request("GET", "/test"))
+
+        assert response.status_code == 0
+        assert response.raw_body == b""
+        assert response.json == {}
+
+    def test_logger_receives_request_and_response(self, transport: FakeTransport):
+        logged: list[tuple[Request, Response]] = []
+        api_client = make_client(logger=lambda req, res: logged.append((req, res)))
+        logged.clear()
+        request = Request("GET", "/test")
+
+        response = api_client.send_request(request)
+
+        assert logged == [(request, response)]
+
+    @pytest.mark.xfail(
+        reason="Bug: _get_token logs the token request again after send_request"
+    )
+    def test_token_request_is_logged_once(self, transport: FakeTransport):
+        logged: list[Request] = []
+
+        make_client(logger=lambda req, res: logged.append(req))
+
+        assert [r.path for r in logged] == [TOKEN_PATH]

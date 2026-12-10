@@ -23,6 +23,8 @@
 - Removed `deprecated` from dev dependencies, it is already a runtime dependency
 - pytest fails on any warning, rejects unknown markers and config keys, treats unexpectedly passing xfail tests as failures and measures branch coverage
 - Test logs (API responses) are shown only for failed tests, `--log-cli-level=INFO` streams them live
+- Split tests into offline unit tests (`tests/unit`) and integration tests against the GoPay sandbox (`tests/integration`)
+- Added unit tests with a fake HTTP transport: URL and headers, JSON and form bodies, every endpoint, `create_payment` defaults, config conversion and validation, token request, caching and renewal, network errors and custom logger and cache
 - Updated sandbox test data (account statement date range, on-demand recurrence payment ID)
 - README: minimum Python version fixed to 3.9, Pydantic mentioned as a required dependency, added local development instructions
 
