@@ -8,7 +8,7 @@ GoPay's Python SDK (`gopay` on PyPI) — a thin wrapper over the GoPay Payments 
 
 ```bash
 poetry install                       # install deps incl. dev group
-poetry run pytest tests/             # run all tests (adds --cov=gopay automatically)
+poetry run pytest tests/             # run all tests (adds --cov=gopay --cov-branch automatically)
 poetry run pytest tests/test_api_payment.py::TestPayments::test_create_payment   # single test
 poetry run ruff check .                                                           # lint (E, F, I, UP; config in pyproject.toml)
 poetry run ruff check . --fix                                                     # apply safe lint fixes (incl. import sorting)
@@ -20,6 +20,8 @@ poetry run pre-commit run --all-files                                           
 ```
 
 Pre-commit hooks for Ruff and Pyright are `repo: local` and run via `poetry run`, so tool versions come from `poetry.lock` — don't switch them to the upstream mirror repos (that would pin versions twice). Tests are intentionally not a hook (they hit the network).
+
+pytest runs with `filterwarnings = ["error"]`, `--strict-markers`, `--strict-config` and `xfail_strict = true`: any warning fails the run (use `pytest.deprecated_call()` / `pytest.warns()` where a warning is expected), and a known bug marked `xfail` must be unmarked once fixed.
 
 ### Tests hit the real GoPay sandbox
 

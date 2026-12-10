@@ -49,8 +49,14 @@ pre-commit = "^4.0"
 [tool.pytest.ini_options]
 addopts = [
   "--log-cli-level=INFO",
+  "--strict-config",
+  "--strict-markers",
   "--cov=gopay",
+  "--cov-branch",
 ]
+# Any warning (e.g. a DeprecationWarning from a dependency) fails the test run.
+filterwarnings = ["error"]
+xfail_strict = true
 env_files = [
   "tests/.sandbox.env",
 ]
