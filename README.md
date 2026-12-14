@@ -241,46 +241,8 @@ The default logger uses `logging.debug` to log the responses and requests.
 Contributions from others would be very much appreciated! Send
 [pull request](https://github.com/gopaycommunity/gopay-python-api/pulls)/
 [issue](https://github.com/gopaycommunity/gopay-python-api/issues). Thanks!
-
-## Development
-
-The project is managed with [Poetry](https://python-poetry.org) (2.0 or newer).
-Install the dependencies and the git pre-commit hook, which runs the same Ruff and
-Pyright checks as CI:
-
-```bash
-poetry install
-poetry run pre-commit install
-poetry run pre-commit run --all-files   # optional: run all hooks over the repo
-```
-
-### Tests
-
-```bash
-poetry run pytest tests/unit/           # unit tests, offline
-poetry run pytest tests/integration/    # integration tests against the GoPay sandbox
-poetry run pytest tests/                # both, with code coverage
-poetry run pytest tests/ --log-cli-level=INFO   # also print API responses live
-```
-
-- **Unit tests** (`tests/unit/`) replace the HTTP transport with a fake one that records
-  the sent requests and returns prepared responses, so they need no network and no
-  credentials.
-- **Integration tests** (`tests/integration/`) call the GoPay sandbox with the
-  credentials from `tests/.sandbox.env` (`GOID`, `CLIENT_ID`, `CLIENT_SECRET`,
-  `GATEWAY_URL`). Tests that create payments create real sandbox payments, some tests
-  rely on existing sandbox payments in a known state.
-
-Any warning fails the test run. Logs of a test (including API responses) are shown
-only when the test fails.
-
-### CI
-
-GitHub Actions run Ruff, Pyright and the unit tests on every supported Python version
-(3.9–3.15, Python 3.9 also on Windows). Integration tests run once, on Ubuntu with
-Python 3.14, together with code coverage (summary in the job summary, `coverage.xml`
-as an artifact). Dependencies are checked for known vulnerabilities with
-[`pip-audit`](https://github.com/pypa/pip-audit).
+Development setup, tests and CI are described in
+[CONTRIBUTING.md](https://github.com/gopaycommunity/gopay-python-api/blob/master/CONTRIBUTING.md).
 
 ## License
 

@@ -14,8 +14,10 @@
 - CI runs Python 3.9 on Ubuntu 24.04, `ubuntu-latest` (26.04) has no Python 3.9 build, Python 3.9 jobs use Poetry 2.2.1 (Poetry 2.3+ requires Python 3.10)
 - Added Dependabot for GitHub Actions and pip dependencies
 - CI workflow restricted to read-only repository permissions (`permissions: contents: read`)
+- CI runs on push only to `master` (pull requests are tested by the `pull_request` event), so commits in a pull request are no longer tested twice
 - `pyproject.toml` migrated to the standard `[project]` table (PEP 621), Poetry 2.0 or newer is required for development; package contents and metadata unchanged except `License-Expression: MIT` instead of `License: MIT`
 - Added Python version classifiers 3.9–3.15
+- Moved development, test and CI documentation from `README.md` (shown on PyPI) to `CONTRIBUTING.md`
 - Added CLAUDE.md
 - Refreshed `poetry.lock` (dev environment only, dependency ranges unchanged): Python 3.10+ now locks pydantic 2.14 whose `pydantic-core` ships wheels for Python 3.14 and 3.15, Python 3.9 keeps the last compatible versions (pydantic 2.13)
 - Removed unused runtime dependency `tomli`
