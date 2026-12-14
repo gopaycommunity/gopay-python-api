@@ -5,6 +5,15 @@ Contributions are very much appreciated! Send a
 [issue](https://github.com/gopaycommunity/gopay-python-api/issues). Record user-facing
 changes in [CHANGELOG.md](CHANGELOG.md) under `## Unreleased`.
 
+## Commit messages
+
+Commit messages follow [Conventional Commits](https://www.conventionalcommits.org):
+`<type>(<optional scope>): <description> <Jira issue>`, the Jira issue always at the
+end of the subject, e.g. `fix(http): redact credentials passed to logger GPY030-36`.
+Common types are `feat`, `fix`, `docs`, `test`, `refactor`, `build`, `ci` and
+`chore`; a breaking change is marked with `!` after the type/scope and a
+`BREAKING CHANGE:` footer.
+
 ## Development
 
 The project is managed with [Poetry](https://python-poetry.org) (2.0 or newer).
