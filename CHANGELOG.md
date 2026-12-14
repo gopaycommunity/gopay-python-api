@@ -14,10 +14,25 @@
 - CI runs Python 3.9 on Ubuntu 24.04, `ubuntu-latest` (26.04) has no Python 3.9 build, Python 3.9 jobs use Poetry 2.2.1 (Poetry 2.3+ requires Python 3.10)
 - Added Dependabot for GitHub Actions and pip dependencies
 - CI workflow restricted to read-only repository permissions (`permissions: contents: read`)
+- CI runs on push only to `master` (pull requests are tested by the `pull_request` event), so commits in a pull request are no longer tested twice
 - `pyproject.toml` migrated to the standard `[project]` table (PEP 621), Poetry 2.0 or newer is required for development; package contents and metadata unchanged except `License-Expression: MIT` instead of `License: MIT`
 - Added Python version classifiers 3.9–3.15
+- Moved development, test and CI documentation from `README.md` (shown on PyPI) to `CONTRIBUTING.md`
 - Added CLAUDE.md
 - Refreshed `poetry.lock` (dev environment only, dependency ranges unchanged): Python 3.10+ now locks pydantic 2.14 whose `pydantic-core` ships wheels for Python 3.14 and 3.15, Python 3.9 keeps the last compatible versions (pydantic 2.13)
+- Removed unused runtime dependency `tomli`
+- Replaced dev dependency `pytest-coverage` (an empty alias package) with `pytest-cov` directly
+- Removed `deprecated` from dev dependencies, it is already a runtime dependency
+- pytest fails on any warning, rejects unknown markers and config keys, treats unexpectedly passing xfail tests as failures and measures branch coverage
+- Test logs (API responses) are shown only for failed tests, `--log-cli-level=INFO` streams them live
+- Split tests into offline unit tests (`tests/unit`) and integration tests against the GoPay sandbox (`tests/integration`)
+- Added unit tests with a fake HTTP transport: URL and headers, JSON and form bodies, every endpoint, `create_payment` defaults, config conversion and validation, token request, caching and renewal, network errors and custom logger and cache
+- Integration tests check status codes, error names and codes and response content (created payment matches the request, recurrence and preauthorization, card details, payment instruments, refund history, CSV account statement) instead of only the absence of an `errors` key
+- CI runs unit tests in the Python version matrix and integration tests against the GoPay sandbox once (Ubuntu, Python 3.14) with a coverage summary and `coverage.xml` artifact
+- Added dependency security audit (`pip-audit`) to CI
+- Enabled QR payment integration tests (QR payments now work in the sandbox), they check the decoded PNG/SVG code, bank details and an unknown payment, added integration tests for `get_payment_instruments_all` and `capture_authorization_partial`; missing sandbox credentials fail integration tests with a clear message
+- README: replaced the dead Travis CI badge with GitHub Actions, `has_succeed()` with `success` in the example, fixed `Response` and logger signature descriptions and the cache example for Python 3.9, added `custom_user_agent`, `get_qr_payment` and `get_history_of_refunds`, added Development section (tests and CI)
+- Updated pytest to 9 on Python 3.10+ (fixes CVE-2025-71176, Python 3.9 stays on pytest 8) and `filelock` on Python 3.11+ to fix known advisories (dev dependencies only)
 - Updated sandbox test data (account statement date range, on-demand recurrence payment ID)
 - README: minimum Python version fixed to 3.9, Pydantic mentioned as a required dependency, added local development instructions
 

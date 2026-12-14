@@ -25,7 +25,6 @@ dependencies = [
   "deprecated>=1.2.14,<2.0.0",
   "pydantic>=2.8.2,<3.0.0",
   "requests>=2.31.0,<3.0.0",
-  "tomli>=2.0.1,<3.0.0",
 ]
 
 [project.urls]
@@ -38,21 +37,38 @@ requires-poetry = ">=2.0"
 packages = [{include = "gopay"}]
 
 [tool.poetry.group.dev.dependencies]
-deprecated = "^1.2.14"
-pytest = "^8.3.3"
-pytest-coverage = "^0.0"
+# pytest 9 (fixes CVE-2025-71176) requires Python 3.10; 8.x is the last for 3.9
+pytest = [
+  {version = "^9.0.3", python = ">=3.10"},
+  {version = "^8.3.3", python = "<3.10"},
+]
+pytest-cov = "^7.1"
 pytest-dotenv = "^0.5.2"
 pyright = {version = "^1.1.408", extras = ["nodejs"]}
 ruff = "~0.17.3"
 types-requests = "^2.31.0"
 types-deprecated = "^1.2.9"
 pre-commit = "^4.0"
+# Transitive (pre-commit -> virtualenv): versions fixing known advisories need 3.11,
+# 3.10 stays on the last compatible release (otherwise one entry is locked for both)
+filelock = [
+  {version = ">=4.3.0", python = ">=3.11"},
+  {version = "~4.1", python = "~3.10"},
+]
 
 [tool.pytest.ini_options]
 addopts = [
-  "--log-cli-level=INFO",
+  "--strict-config",
+  "--strict-markers",
   "--cov=gopay",
+  "--cov-branch",
 ]
+# Any warning (e.g. a DeprecationWarning from a dependency) fails the test run.
+filterwarnings = ["error"]
+xfail_strict = true
+# Logs (incl. the API responses logged by integration tests) are captured and shown
+# only for failed tests; run with `--log-cli-level=INFO` to stream them live.
+log_level = "INFO"
 env_files = [
   "tests/.sandbox.env",
 ]

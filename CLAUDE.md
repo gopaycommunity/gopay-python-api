@@ -2,14 +2,17 @@
 
 ## Project
 
-GoPay's Python SDK (`gopay` on PyPI) — a thin wrapper over the GoPay Payments REST API (https://doc.gopay.com). Managed with Poetry (>= 2.0; metadata lives in the standard `[project]` table, Poetry-specific settings in `[tool.poetry]`); supports Python 3.9–3.15 (`requires-python = ">=3.9,<4.0"` in `pyproject.toml`, CI matrix 3.10–3.15 on `ubuntu-latest`, 3.9 on `ubuntu-24.04` (setup-python has no 3.9 build for 26.04) and on Windows, 3.9 jobs pin Poetry 2.2.1 because Poetry 2.3+ needs Python >= 3.10; keep the matrix and the `Programming Language :: Python :: 3.x` classifiers in sync).
+GoPay's Python SDK (`gopay` on PyPI) — a thin wrapper over the GoPay Payments REST API (https://doc.gopay.com). Managed with Poetry (>= 2.0; metadata lives in the standard `[project]` table, Poetry-specific settings in `[tool.poetry]`); supports Python 3.9–3.15 (`requires-python = ">=3.9,<4.0"` in `pyproject.toml`, CI matrix 3.10–3.15 on `ubuntu-latest`, 3.9 on `ubuntu-24.04` (setup-python has no 3.9 build for 26.04) and on Windows, 3.9 jobs pin Poetry 2.2.1 because Poetry 2.3+ needs Python >= 3.10; keep the matrix and the `Programming Language :: Python :: 3.x` classifiers in sync). The matrix runs Ruff, Pyright and the unit tests; the `integration` job runs unit + integration tests once (Ubuntu, Python 3.14) with coverage (Markdown summary in the job summary, `coverage.xml` artifact), and the `audit` job runs `pip-audit` over the locked runtime and dev dependencies (Python 3.14).
 
 ## Commands
 
 ```bash
 poetry install                       # install deps incl. dev group
-poetry run pytest tests/             # run all tests (adds --cov=gopay automatically)
-poetry run pytest tests/test_api_payment.py::TestPayments::test_create_payment   # single test
+poetry run pytest tests/             # run all tests (adds --cov=gopay --cov-branch automatically)
+poetry run pytest tests/unit/        # offline unit tests only
+poetry run pytest tests/integration/ # integration tests against the GoPay sandbox
+poetry run pytest tests/ --log-cli-level=INFO   # also stream logs live (API responses logged by tests)
+poetry run pytest tests/integration/test_api_payment.py::TestPayments::test_create_payment   # single test
 poetry run ruff check .                                                           # lint (E, F, I, UP; config in pyproject.toml)
 poetry run ruff check . --fix                                                     # apply safe lint fixes (incl. import sorting)
 poetry run ruff format --check .                                                  # check formatting (CI)
@@ -19,11 +22,14 @@ poetry run pre-commit install                                                   
 poetry run pre-commit run --all-files                                             # run all hooks over the repo
 ```
 
-Pre-commit hooks for Ruff and Pyright are `repo: local` and run via `poetry run`, so tool versions come from `poetry.lock` — don't switch them to the upstream mirror repos (that would pin versions twice). Tests are intentionally not a hook (they hit the network).
+Pre-commit hooks for Ruff and Pyright are `repo: local` and run via `poetry run`, so tool versions come from `poetry.lock` — don't switch them to the upstream mirror repos (that would pin versions twice). Tests are intentionally not a hook (integration tests hit the network).
 
-### Tests hit the real GoPay sandbox
+pytest runs with `filterwarnings = ["error"]`, `--strict-markers`, `--strict-config` and `xfail_strict = true`: any warning fails the run (use `pytest.deprecated_call()` / `pytest.warns()` where a warning is expected), and a known bug marked `xfail` must be unmarked once fixed.
 
-Almost all tests are integration tests: `pytest-dotenv` loads `tests/.sandbox.env` (`GOID`, `CLIENT_ID`, `CLIENT_SECRET`, `GATEWAY_URL`) and fixtures in `tests/conftest.py` build a real client. Constructing `ApiClient` (and therefore `GoPay` / `gopay.payments(...)`) immediately requests an OAuth token in `__post_init__`, so even "construction" tests need network access. Several tests assert against hardcoded sandbox payment IDs and their expected states/errors. Only `test_services.py` and parts of `test_http.py` are pure unit tests.
+### Unit and integration tests
+
+- `tests/unit/` runs offline. An autouse `transport` fixture (`tests/unit/fakes.py`, `FakeTransport`) replaces `requests.request`, records every request and answers with queued responses (`transport.queue(...)`, `transport.queue_token(...)`; a valid token and `200 {}` by default, an `Exception` in the queue is raised). Constructing `ApiClient` (and therefore `GoPay` / `gopay.payments(...)`) requests an OAuth token in `__post_init__`, so the token request is always the first recorded one; use `transport.api_requests` / `transport.last` for the rest. New SDK behavior (endpoints, headers, config) gets a unit test here.
+- `tests/integration/` calls the real GoPay sandbox: `pytest-dotenv` loads `tests/.sandbox.env` (`GOID`, `CLIENT_ID`, `CLIENT_SECRET`, `GATEWAY_URL`) and fixtures in `tests/integration/conftest.py` build a real client. Several tests assert against hardcoded sandbox payment IDs and their expected states/errors, and tests that create payments create real sandbox payments. Check responses with the helpers in `tests/integration/assertions.py` (`assert_succeeded`, `assert_api_error`, `assert_payment_created`), not just `"errors" not in response.json`.
 
 ## Architecture
 
@@ -43,6 +49,7 @@ Pluggable services (`gopay/services.py`): `AbstractCache` (`get_token`/`set_toke
 ## Conventions / gotchas
 
 - Version lives in two places: `pyproject.toml` (`[project].version`) and `gopay/utils.py` (`VERSION`, used in the default User-Agent). Bump both together.
+- Dev dependencies may need per-Python constraints when a fix drops old Pythons: `pytest` is `^9.0.3` on 3.10+ and `^8.3.3` on 3.9, transitive `filelock` is constrained separately for 3.10 and 3.11+ (one locked entry would otherwise cover a Python it does not support). After changing them, `pip-audit` must stay clean for the CI audit Python.
 - `DEFAULT_TIMEOUT` (3600 s) is defined in `gopay/models.py` and reused by `api.py`/`http.py`.
 - `Response.has_succeed()` is deprecated in favor of the `success` property; `Payments.get_embedjs_url` is a property, not a method.
 - When adding an API method, also update the "Available methods" table in `README.md`.

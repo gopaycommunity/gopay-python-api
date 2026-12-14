@@ -1,11 +1,13 @@
-# This workflow will install Python dependencies, run tests and lint with a single version of Python
+# Lint, type check and unit tests on every supported Python version, integration
+# tests against the GoPay sandbox and a dependency audit once.
 # For more information see: https://help.github.com/actions/language-and-framework-guides/using-python-with-github-actions
 
 name: Python application
 
 on:
-  - push
-  - pull_request
+  push:
+    branches: [master]
+  pull_request:
 
 permissions:
   contents: read
@@ -53,6 +55,53 @@ jobs:
         run: poetry run ruff format --check --diff .
       - name: Type check with Pyright
         run: poetry run pyright
-      - name: Test with pytest
+      - name: Unit tests
+        run: poetry run pytest tests/unit/
+
+  # Integration tests call the GoPay sandbox and create real sandbox payments, so they
+  # run once instead of in every matrix job. Coverage is measured over both suites.
+  integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - name: Install Poetry
+        uses: snok/install-poetry@v1
+        with:
+          virtualenvs-in-project: true
+      - name: Install dependencies
+        run: poetry install --no-interaction --no-root
+      - name: Unit and integration tests with coverage
+        run: poetry run pytest tests/ --cov-report=term --cov-report=xml
+      - name: Coverage summary
+        if: ${{ !cancelled() }}
+        run: poetry run coverage report --format=markdown >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload coverage report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage
+          path: coverage.xml
+
+  # Known vulnerabilities in the locked runtime and dev dependencies
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - name: Install Poetry
+        uses: snok/install-poetry@v1
+        with:
+          virtualenvs-in-project: true
+      - name: Install dependencies
+        run: poetry install --no-interaction --no-root
+      - name: Audit dependencies with pip-audit
         run: |
-          poetry run pytest tests/ --log-cli-level=WARN
+          poetry run pip freeze --exclude-editable > requirements-audit.txt
+          pipx run pip-audit --strict --disable-pip --no-deps -r requirements-audit.txt
