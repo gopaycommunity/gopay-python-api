@@ -121,24 +121,32 @@ class ApiClient:
         """
         Returns the access token, regenerates it if it was expired and checks the cache
         """
+        token = self._authorize()
+        return token if isinstance(token, AccessToken) else None
+
+    def _authorize(self) -> AccessToken | Response:
+        """
+        Returns a valid access token from the cache or requests a new one, or the
+        response of the failed token request when no token could be obtained
+        """
         # First check if valid token is cached
         token = self.cache.get_token(self.client)
         if token is not None and not token.is_expired:
             return token
 
         # Otherwise call the API to get the token
-        else:
-            response = self._get_token()
-            if response.success:
-                try:
-                    token = AccessToken(
-                        response.json["access_token"], datetime.now(), self.scope
-                    )
-                    self.cache.set_token(self.client, token)
-                    return token
-                except KeyError:
-                    pass
-        return None
+        response = self._get_token()
+        if response.success:
+            try:
+                token = AccessToken(
+                    response.json["access_token"], datetime.now(), self.scope
+                )
+            except KeyError:
+                pass
+            else:
+                self.cache.set_token(self.client, token)
+                return token
+        return response
 
     @property
     def client(self) -> str:
@@ -156,7 +164,12 @@ class ApiClient:
         # headers are not modified)
         headers = dict(request.headers or {})
         if not request.basic_auth:
-            headers["Authorization"] = f"Bearer {self.token}"
+            token = self._authorize()
+            if isinstance(token, Response):
+                # No token: return the failed token response instead of calling the
+                # endpoint with an invalid Authorization header
+                return token
+            headers["Authorization"] = f"Bearer {token}"
 
         try:
             # Send the request with the specified parameters

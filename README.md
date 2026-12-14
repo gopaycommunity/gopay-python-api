@@ -98,6 +98,8 @@ SDK returns wrapped API response. Every method returns
 [`gopay.http.Response` object](gopay/http.py). Structure of the `json`
 should be same as in [documentation](https://doc.gopay.com).
 SDK throws no exception, not even on network errors. Please create an issue if you catch one.
+If no OAuth access token can be obtained (e.g. wrong credentials), the API endpoint is not
+called and the response of the failed token request is returned instead.
 
 ```python
 response = payments.create_payment(...)

@@ -4,6 +4,7 @@
 
 - Logger gets copies of the request with the `Authorization` header value masked (`Bearer ***`) and of the OAuth token response with `access_token` masked, the sent request and returned response are unchanged
 - Fixed the OAuth token request and response being logged twice
+- Fixed API calls sent with `Authorization: Bearer None` when no access token could be obtained, the endpoint is no longer called and the response of the failed token request is returned (as in the PHP SDK)
 - `send_request` no longer adds the `Authorization` header to the caller's `Request.headers` dict
 - Added Pyright static type checking, `gopay` checked in strict mode, tests and examples in standard mode, run in CI
 - Added type annotations to the SDK (`JSONDict` alias for request and response bodies), public signatures are unchanged

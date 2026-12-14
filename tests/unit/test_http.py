@@ -84,6 +84,9 @@ def make_client(**kwargs: Any) -> ApiClient:
     )
 
 
+AUTH_ERRORS = {"errors": [{"error_code": 202, "error_name": "AUTH_WRONG_CREDENTIALS"}]}
+
+
 class TestApiClientToken:
     def test_token_request(self, transport: FakeTransport):
         make_client(timeout=30)
@@ -162,6 +165,41 @@ class TestApiClientToken:
         api_client = make_client()
 
         assert api_client.cache.get_token(api_client.client) is None
+
+    @pytest.mark.parametrize(
+        ("answer", "status_code"),
+        [
+            (
+                make_response(
+                    401, {"errors": [{"error_name": "AUTH_WRONG_CREDENTIALS"}]}
+                ),
+                401,
+            ),
+            (make_response(500, b"Internal Server Error"), 500),
+            (make_response(200, {"token_type": "bearer"}), 200),
+            (requests.ConnectionError("connection refused"), 0),
+        ],
+        ids=["unauthorized", "server-error", "missing-access-token", "network-error"],
+    )
+    def test_request_without_token_returns_token_response(
+        self, transport: FakeTransport, answer: Any, status_code: int
+    ):
+        api_client = make_client()
+        api_client.cache.set_token(
+            api_client.client,
+            AccessToken("old-token", datetime.now() - timedelta(hours=1), "x"),
+        )
+        transport.queue_token(answer)
+        logged: list[Request] = []
+        api_client.logger = lambda req, res: logged.append(req)
+
+        response = api_client.send_request(Request("GET", "/test"))
+
+        assert transport.api_requests == []
+        assert response.status_code == status_code
+        if isinstance(answer, requests.Response):
+            assert response.raw_body == answer.content
+        assert [r.path for r in logged] == [TOKEN_PATH]
 
     def test_failed_token_is_requested_again(self, transport: FakeTransport):
         transport.queue_token(make_response(500))
