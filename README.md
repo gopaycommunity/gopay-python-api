@@ -236,6 +236,11 @@ payments = gopay.payments(
 
 The default logger uses `logging.debug` to log the responses and requests.
 
+The logger gets copies with credentials masked: the request carries the sent headers
+with the `Authorization` value replaced (`Bearer ***`) and the OAuth token response has
+`access_token` replaced with `***`. The request sent to the API and the `Response`
+returned to you are unchanged. The client secret is never passed to the logger.
+
 ## Contributing
 
 Contributions from others would be very much appreciated! Send

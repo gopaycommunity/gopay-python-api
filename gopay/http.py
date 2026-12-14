@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+import json
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
@@ -19,6 +20,9 @@ if TYPE_CHECKING:
 # typed as `Any` because their shape depends on the endpoint and the SDK passes them
 # through without inspecting them.
 JSONDict: TypeAlias = dict[str, Any]
+
+# Replaces credentials in the copies of requests and responses passed to the logger
+REDACTED = "***"
 
 
 @dataclass
@@ -148,8 +152,9 @@ class ApiClient:
         Send a specified Request to the GoPay REST API and process the response
         """
 
-        # Add Bearer authentication to headers if needed
-        headers = request.headers or {}
+        # Add Bearer authentication to headers if needed (to a copy, the caller's
+        # headers are not modified)
+        headers = dict(request.headers or {})
         if not request.basic_auth:
             headers["Authorization"] = f"Bearer {self.token}"
 
@@ -180,7 +185,7 @@ class ApiClient:
             # failed response so callers can handle it gracefully without raising
             response = Response(raw_body=b"", json={}, status_code=0)
 
-        self.logger(request, response)
+        self.logger(*_redact(request, headers, response))
         return response
 
     def _get_token(self) -> Response:
@@ -195,7 +200,32 @@ class ApiClient:
             body={"grant_type": "client_credentials", "scope": self.scope},
             basic_auth=True,
         )
-        # Handle response
-        response = self.send_request(request)
-        self.logger(request, response)
-        return response
+        # send_request logs the request and response
+        return self.send_request(request)
+
+
+def _redact(
+    request: Request, headers: dict[str, str], response: Response
+) -> tuple[Request, Response]:
+    """
+    Builds the copies of a request and its response passed to the logger: the request
+    carries the sent headers with the Authorization value masked (`Bearer ***`), the
+    OAuth token response has `access_token` masked. The originals are not modified.
+    """
+    logged_headers = dict(headers)
+    if "Authorization" in logged_headers:
+        scheme = logged_headers["Authorization"].split(" ", 1)[0]
+        logged_headers["Authorization"] = f"{scheme} {REDACTED}"
+    logged_request = replace(
+        request, headers=logged_headers if logged_headers else request.headers
+    )
+
+    logged_response = response
+    if request.basic_auth and "access_token" in response.json:
+        redacted_json = {**response.json, "access_token": REDACTED}
+        logged_response = replace(
+            response,
+            json=redacted_json,
+            raw_body=json.dumps(redacted_json).encode(),
+        )
+    return logged_request, logged_response

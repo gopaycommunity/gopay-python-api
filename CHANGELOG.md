@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Logger gets copies of the request with the `Authorization` header value masked (`Bearer ***`) and of the OAuth token response with `access_token` masked, the sent request and returned response are unchanged
+- Fixed the OAuth token request and response being logged twice
+- `send_request` no longer adds the `Authorization` header to the caller's `Request.headers` dict
 - Added Pyright static type checking, `gopay` checked in strict mode, tests and examples in standard mode, run in CI
 - Added type annotations to the SDK (`JSONDict` alias for request and response bodies), public signatures are unchanged
 - Package ships type information (`py.typed`, PEP 561)

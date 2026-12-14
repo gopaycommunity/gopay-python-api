@@ -1,3 +1,4 @@
+import logging
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -273,18 +274,65 @@ class TestApiClientSendRequest:
         logged: list[tuple[Request, Response]] = []
         api_client = make_client(logger=lambda req, res: logged.append((req, res)))
         logged.clear()
-        request = Request("GET", "/test")
+        request = Request("GET", "/test", headers={"Accept": "application/json"})
 
         response = api_client.send_request(request)
 
-        assert logged == [(request, response)]
+        [(logged_request, logged_response)] = logged
+        assert logged_request.method == "GET"
+        assert logged_request.path == "/test"
+        assert logged_request.headers == {
+            "Accept": "application/json",
+            "Authorization": "Bearer ***",
+        }
+        assert logged_response is response
 
-    @pytest.mark.xfail(
-        reason="Bug: _get_token logs the token request again after send_request"
-    )
+    def test_request_headers_are_not_modified(self, transport: FakeTransport):
+        api_client = make_client()
+        headers = {"Accept": "application/json"}
+
+        api_client.send_request(Request("GET", "/test", headers=headers))
+
+        assert headers == {"Accept": "application/json"}
+        assert transport.last.headers["Authorization"] == "Bearer test-token"
+
     def test_token_request_is_logged_once(self, transport: FakeTransport):
         logged: list[Request] = []
 
         make_client(logger=lambda req, res: logged.append(req))
 
         assert [r.path for r in logged] == [TOKEN_PATH]
+
+    def test_logged_token_response_is_redacted(self, transport: FakeTransport):
+        logged: list[tuple[Request, Response]] = []
+
+        api_client = make_client(logger=lambda req, res: logged.append((req, res)))
+
+        [(request, response)] = logged
+        assert request.headers is None
+        assert response.status_code == 200
+        assert response.json == {"access_token": "***", "token_type": "bearer"}
+        assert b"test-token" not in response.raw_body
+        assert b'"access_token": "***"' in response.raw_body
+        # the token itself is used unchanged
+        assert str(api_client.token) == "test-token"
+
+    def test_logged_token_error_response_is_unchanged(self, transport: FakeTransport):
+        errors = {"errors": [{"error_name": "AUTH_WRONG_CREDENTIALS"}]}
+        transport.queue_token(make_response(401, errors))
+        logged: list[Response] = []
+
+        make_client(logger=lambda req, res: logged.append(res))
+
+        assert logged[0].json == errors
+
+    def test_default_logger_does_not_log_token(
+        self, transport: FakeTransport, caplog: pytest.LogCaptureFixture
+    ):
+        with caplog.at_level(logging.DEBUG):
+            api_client = make_client()
+            api_client.send_request(Request("GET", "/test"))
+
+        assert "test-token" not in caplog.text
+        assert "Bearer ***" in caplog.text
+        assert "client-secret" not in caplog.text
