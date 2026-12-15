@@ -155,9 +155,16 @@ class TestApiClientToken:
             make_response(401, {"errors": [{"error_name": "AUTH_WRONG_CREDENTIALS"}]}),
             make_response(200, {"token_type": "bearer"}),
             make_response(200, b"not json"),
+            make_response(200, b'["test-token"]'),
             requests.ConnectionError("connection refused"),
         ],
-        ids=["unauthorized", "missing-access-token", "invalid-json", "network-error"],
+        ids=[
+            "unauthorized",
+            "missing-access-token",
+            "invalid-json",
+            "json-array",
+            "network-error",
+        ],
     )
     def test_failed_token_request(self, transport: FakeTransport, answer: Any):
         transport.queue_token(answer)
@@ -277,6 +284,15 @@ class TestApiClientSendRequest:
         assert response.status_code == 409
         assert not response.success
         assert response.json == errors
+
+    def test_json_array_response(self, transport: FakeTransport):
+        transport.queue(make_response(200, b'[{"id": 1}, {"id": 2}]'))
+        api_client = make_client()
+
+        response = api_client.send_request(Request("GET", "/refunds"))
+
+        assert response.success
+        assert response.json == [{"id": 1}, {"id": 2}]
 
     def test_non_json_response(self, transport: FakeTransport):
         transport.queue(make_response(200, b"a;b;c\n1;2;3\n"))

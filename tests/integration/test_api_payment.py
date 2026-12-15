@@ -1,5 +1,4 @@
 import logging
-from typing import Any
 
 from gopay import Payments
 from tests.integration.assertions import (
@@ -45,8 +44,8 @@ class TestPayments:
         logging.info(response.json)
 
         assert_succeeded(response)
-        # The API answers with a JSON array, although `Response.json` is typed as a dict
-        refunds: Any = response.json
+        # The API answers with a JSON array
+        refunds = response.json
         assert isinstance(refunds, list)
         for refund in refunds:
             assert isinstance(refund["id"], int)

@@ -8,7 +8,7 @@
 - Fixed API calls sent with `Authorization: Bearer None` when no access token could be obtained, the endpoint is no longer called and the response of the failed token request is returned (as in the PHP SDK)
 - `send_request` no longer adds the `Authorization` header to the caller's `Request.headers` dict
 - Added Pyright static type checking, `gopay` checked in strict mode, tests and examples in standard mode, run in CI
-- Added type annotations to the SDK (`JSONDict` alias for request and response bodies), public signatures are unchanged
+- Added type annotations to the SDK (`JSONDict` alias for request bodies and query parameters, `Response.json` typed as `Any` because `get_history_of_refunds` returns a JSON array), public signatures are unchanged
 - Package ships type information (`py.typed`, PEP 561)
 - Fixed type of `AbstractCache.get_token()` to `AccessToken | None` and of `scope` in `ApiClient` and `AccessToken` to `TokenScope | str` to match actual values (no runtime change)
 - Replaced Black, isort and flake8 with Ruff (lint and formatting), checked in CI

@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, field, replace
 from datetime import datetime
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import requests
 from deprecated import deprecated
@@ -16,7 +16,7 @@ from gopay.services import AbstractCache, DefaultCache, LoggerType, default_logg
 if TYPE_CHECKING:
     from typing_extensions import TypeAlias
 
-# A decoded JSON object (request body, query parameters or response body). Values are
+# A decoded JSON object (request body or query parameters). Values are
 # typed as `Any` because their shape depends on the endpoint and the SDK passes them
 # through without inspecting them.
 JSONDict: TypeAlias = dict[str, Any]
@@ -47,9 +47,10 @@ class Response:
     """
 
     raw_body: bytes
-    # Typed as an object because the GoPay API always responds with a JSON object
-    # (or an empty dict is used when the body is not valid JSON)
-    json: JSONDict
+    # Decoded JSON body: an object for most endpoints, an array for the history of
+    # refunds, `{}` when the body is not valid JSON. Typed as `Any` so that indexing
+    # needs no narrowing, the SDK passes the body through without inspecting it.
+    json: Any
     status_code: int
 
     @property
@@ -142,7 +143,8 @@ class ApiClient:
                 token = AccessToken(
                     response.json["access_token"], datetime.now(), self.scope
                 )
-            except KeyError:
+            except (KeyError, TypeError):
+                # No `access_token` key or the body is not a JSON object
                 pass
             else:
                 self.cache.set_token(self.client, token)
@@ -235,8 +237,10 @@ def _redact(
     )
 
     logged_response = response
-    if request.basic_auth and "access_token" in response.json:
-        redacted_json = {**response.json, "access_token": REDACTED}
+    decoded: Any = response.json
+    body = cast("JSONDict", decoded) if isinstance(decoded, dict) else {}
+    if request.basic_auth and "access_token" in body:
+        redacted_json = {**body, "access_token": REDACTED}
         logged_response = replace(
             response,
             json=redacted_json,
