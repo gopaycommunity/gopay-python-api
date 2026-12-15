@@ -1,13 +1,17 @@
 import logging
 
-import pytest
-
 from gopay import Payments
 from gopay.enums import PaymentInstrument
 from tests.integration.assertions import assert_payment_created, assert_succeeded
 
 # Card that has been deleted (deleting it again still answers 204)
 DELETED_CARD_ID = 3011480505
+# Active card saved by sandbox payment 3313927591 (paid with `request_card_token`),
+# never delete it. The card expires 03/2028, then save a new one: create a payment
+# with `request_card_token: True`, pay it in the gateway with a test card, take
+# `payer.card_id` from its status and `card_token` from `get_card_details`.
+ACTIVE_CARD_ID = 5486504124
+ACTIVE_CARD_TOKEN = "Mt/l/2RRLIgYX21379lFfiK22tpE5HuDm60kOLHcNN3s1cGB0cAwRadj9pBhVIfSeskfSZA0rHT6Jh9f+/aVWncsyqizekwMkc8JjQYCXHRT6udOTqrYxiU05vH7X0gx1dJzNMwgh25mHRGME963ZA=="  # noqa: E501
 
 
 class TestCards:
@@ -26,14 +30,13 @@ class TestCards:
 
         assert_payment_created(response, base_payment, goid, gateway_url)
 
-    @pytest.mark.skip(reason="Card token not valid in current sandbox environment")
     def test_create_payment_with_card_token(
         self, payments: Payments, base_payment: dict, goid: str, gateway_url: str
     ):
         base_payment["payer"].update(
             {
                 "allowed_payment_instruments": [PaymentInstrument.PAYMENT_CARD],
-                "allowed_card_token": "X5GMEJIPGhRuIBm/Q5G+D6m0WYnjN70YoLFZhN61UeSu9U0TRrrx0T1Xxvqp2dUEwqBjy62stJFLzkMoRxfeoOfetEnJqotVYntw9BFEp3mbYwkTN7XsAU36MbMkYplwsPmXBeQD9XCYUfjXmn16WQ==",  # noqa: E501
+                "allowed_card_token": ACTIVE_CARD_TOKEN,
             }
         )
 
@@ -42,15 +45,15 @@ class TestCards:
 
         assert_payment_created(response, base_payment, goid, gateway_url)
 
-    @pytest.mark.skip(reason="Card ID not found in current sandbox environment")
     def test_active_card(self, payments: Payments):
-        card_id = 3011475940
-        response = payments.get_card_details(card_id)
+        response = payments.get_card_details(ACTIVE_CARD_ID)
         logging.info(response.json)
 
         assert_succeeded(response)
-        assert response.json["card_id"] == card_id
+        assert response.json["card_id"] == ACTIVE_CARD_ID
         assert response.json["status"] == "ACTIVE"
+        assert response.json["card_token"] == ACTIVE_CARD_TOKEN
+        assert response.json["card_number"].endswith("0006")
 
     def test_deleted_card(self, payments: Payments):
         response = payments.get_card_details(DELETED_CARD_ID)
