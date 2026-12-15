@@ -136,7 +136,7 @@ def test_endpoint(
     response = call(payments)
 
     request = transport.last
-    assert request.method.upper() == method
+    assert request.method == method
     assert request.url == GATEWAY_URL + path
     assert request.headers.get("Content-Type") == content_type
     assert request.json == json

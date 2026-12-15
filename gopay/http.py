@@ -210,7 +210,7 @@ class ApiClient:
         """
         # Prepare request
         request = Request(
-            method="post",
+            method="POST",
             path="/oauth2/token",
             content_type=ContentType.FORM,
             body={"grant_type": "client_credentials", "scope": self.scope},

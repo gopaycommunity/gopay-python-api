@@ -85,7 +85,7 @@ class Payments:
         """
         https://doc.gopay.com#capturing-a-preauthorized-payment
         """
-        return self.gopay.call("post", f"/payments/payment/{payment_id}/capture")
+        return self.gopay.call("POST", f"/payments/payment/{payment_id}/capture")
 
     def capture_authorization_partial(
         self, payment_id: int | str, payment: JSONDict

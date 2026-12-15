@@ -92,7 +92,7 @@ class TestApiClientToken:
         make_client(timeout=30)
 
         [request] = transport.token_requests
-        assert request.method.upper() == "POST"
+        assert request.method == "POST"
         assert request.url == GATEWAY_URL + TOKEN_PATH
         assert request.auth == ("client-id", "client-secret")
         assert request.data == {
