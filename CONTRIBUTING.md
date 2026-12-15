@@ -2,8 +2,10 @@
 
 Contributions are very much appreciated! Send a
 [pull request](https://github.com/gopaycommunity/gopay-python-api/pulls) or open an
-[issue](https://github.com/gopaycommunity/gopay-python-api/issues). Record user-facing
-changes in [CHANGELOG.md](CHANGELOG.md) under `## Unreleased`.
+[issue](https://github.com/gopaycommunity/gopay-python-api/issues). Record changes in
+[CHANGELOG.md](CHANGELOG.md) under `## Unreleased`: in `### SDK users` what affects
+code using the SDK (behavior, types, dependencies, README, examples), in
+`### Development` the rest (CI, tests, tooling).
 
 ## Commit messages
 
