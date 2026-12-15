@@ -5,8 +5,8 @@
 ### SDK users
 
 - Fixed `Response.success` (and deprecated `has_succeed()`) returning `True` for `status_code` 0, a request that could not be sent (network error, timeout) is no longer reported as successful
-- Fixed API calls sent with `Authorization: Bearer None` when no access token could be obtained, the endpoint is no longer called and the response of the failed token request is returned (as in the PHP SDK)
-- Logger gets copies of the request with the `Authorization` header value masked (`Bearer ***`) and of the OAuth token response with `access_token` masked, the sent request and returned response are unchanged; the token request is no longer logged twice
+- Fixed API calls sent with `Authorization: Bearer None` when no access token could be obtained, the endpoint is no longer called and the response of the failed token request is returned (as in the PHP SDK); a successful token response without a usable `access_token` (missing, null, empty or not a string) is returned with `status_code` 0 instead of being reported as success
+- Logger gets copies of the request with the `Authorization` header value masked (`Bearer ***`) and of the OAuth token response with `access_token` masked (a token response body that is not a JSON object is logged as `***`), the sent request and returned response are unchanged; the token request is no longer logged twice
 - `send_request` no longer adds the `Authorization` header to the caller's `Request.headers` dict
 - `capture_authorization()` and the OAuth token request send the HTTP method uppercase (`POST`) like the other endpoints
 - Completed type annotations and ship them (`py.typed`, PEP 561), no runtime change: `JSONDict` alias for request bodies and query parameters, `Response.json` typed as `Any` instead of `dict` (`get_history_of_refunds` returns a JSON array), `AbstractCache.get_token()` returns `AccessToken | None`, `scope` in `ApiClient` and `AccessToken` is `TokenScope | str`

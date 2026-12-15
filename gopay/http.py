@@ -129,7 +129,9 @@ class ApiClient:
     def _authorize(self) -> AccessToken | Response:
         """
         Returns a valid access token from the cache or requests a new one, or the
-        response of the failed token request when no token could be obtained
+        response of the failed token request when no token could be obtained. A
+        successful token response without a usable token is returned as failed
+        (`status_code` 0), so that callers never see it as a successful API call.
         """
         # First check if valid token is cached
         token = self.cache.get_token(self.client)
@@ -138,18 +140,16 @@ class ApiClient:
 
         # Otherwise call the API to get the token
         response = self._get_token()
-        if response.success:
-            try:
-                token = AccessToken(
-                    response.json["access_token"], datetime.now(), self.scope
-                )
-            except (KeyError, TypeError):
-                # No `access_token` key or the body is not a JSON object
-                pass
-            else:
-                self.cache.set_token(self.client, token)
-                return token
-        return response
+        if not response.success:
+            return response
+        access_token = _json_object(response).get("access_token")
+        if not isinstance(access_token, str) or not access_token:
+            # No `access_token`, a null/empty/non-string one or a body that is not a
+            # JSON object: no token, the endpoint must not be called
+            return replace(response, status_code=0)
+        token = AccessToken(access_token, datetime.now(), self.scope)
+        self.cache.set_token(self.client, token)
+        return token
 
     @property
     def client(self) -> str:
@@ -220,13 +220,34 @@ class ApiClient:
         return self.send_request(request)
 
 
+def _json_object(response: Response) -> JSONDict:
+    """
+    The response body if it is a JSON object, otherwise an empty dict
+    """
+    decoded: Any = response.json
+    return cast("JSONDict", decoded) if isinstance(decoded, dict) else {}
+
+
+def _is_json_object(raw_body: bytes) -> bool:
+    """
+    Whether the raw body decodes to a JSON object
+    """
+    try:
+        decoded: Any = json.loads(raw_body)
+    except ValueError:  # also UnicodeDecodeError
+        return False
+    return isinstance(decoded, dict)
+
+
 def _redact(
     request: Request, headers: dict[str, str], response: Response
 ) -> tuple[Request, Response]:
     """
     Builds the copies of a request and its response passed to the logger: the request
     carries the sent headers with the Authorization value masked (`Bearer ***`), the
-    OAuth token response has `access_token` masked. The originals are not modified.
+    OAuth token response has `access_token` masked, a token response body that is not
+    a JSON object is replaced by `***` (it might hold a token in another form). The
+    originals are not modified.
     """
     logged_headers = dict(headers)
     if "Authorization" in logged_headers:
@@ -237,13 +258,15 @@ def _redact(
     )
 
     logged_response = response
-    decoded: Any = response.json
-    body = cast("JSONDict", decoded) if isinstance(decoded, dict) else {}
-    if request.basic_auth and "access_token" in body:
-        redacted_json = {**body, "access_token": REDACTED}
-        logged_response = replace(
-            response,
-            json=redacted_json,
-            raw_body=json.dumps(redacted_json).encode(),
-        )
+    if request.basic_auth and response.raw_body:
+        body = _json_object(response)
+        if "access_token" in body:
+            redacted_json = {**body, "access_token": REDACTED}
+            logged_response = replace(
+                response,
+                json=redacted_json,
+                raw_body=json.dumps(redacted_json).encode(),
+            )
+        elif not _is_json_object(response.raw_body):
+            logged_response = replace(response, raw_body=REDACTED.encode())
     return logged_request, logged_response

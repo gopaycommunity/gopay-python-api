@@ -152,15 +152,21 @@ class TestApiClientToken:
     @pytest.mark.parametrize(
         "answer",
         [
-            make_response(401, {"errors": [{"error_name": "AUTH_WRONG_CREDENTIALS"}]}),
+            make_response(403, AUTH_ERRORS),
             make_response(200, {"token_type": "bearer"}),
+            make_response(200, {"access_token": None}),
+            make_response(200, {"access_token": ""}),
+            make_response(200, {"access_token": 123}),
             make_response(200, b"not json"),
             make_response(200, b'["test-token"]'),
             requests.ConnectionError("connection refused"),
         ],
         ids=[
-            "unauthorized",
+            "wrong-credentials",
             "missing-access-token",
+            "null-access-token",
+            "empty-access-token",
+            "non-string-access-token",
             "invalid-json",
             "json-array",
             "network-error",
@@ -173,20 +179,28 @@ class TestApiClientToken:
 
         assert api_client.cache.get_token(api_client.client) is None
 
+    # A successful token response without a usable token is returned with status 0,
+    # so it is never reported as a successful API call
     @pytest.mark.parametrize(
         ("answer", "status_code"),
         [
-            (
-                make_response(
-                    401, {"errors": [{"error_name": "AUTH_WRONG_CREDENTIALS"}]}
-                ),
-                401,
-            ),
+            (make_response(403, AUTH_ERRORS), 403),
             (make_response(500, b"Internal Server Error"), 500),
-            (make_response(200, {"token_type": "bearer"}), 200),
+            (make_response(200, {"token_type": "bearer"}), 0),
+            (make_response(200, {"access_token": None}), 0),
+            (make_response(200, {"access_token": ""}), 0),
+            (make_response(200, b"not json"), 0),
             (requests.ConnectionError("connection refused"), 0),
         ],
-        ids=["unauthorized", "server-error", "missing-access-token", "network-error"],
+        ids=[
+            "wrong-credentials",
+            "server-error",
+            "missing-access-token",
+            "null-access-token",
+            "empty-access-token",
+            "invalid-json",
+            "network-error",
+        ],
     )
     def test_request_without_token_returns_token_response(
         self, transport: FakeTransport, answer: Any, status_code: int
@@ -203,8 +217,10 @@ class TestApiClientToken:
         response = api_client.send_request(Request("GET", "/test"))
 
         assert transport.api_requests == []
+        cached = api_client.cache.get_token(api_client.client)
+        assert cached is not None and cached.token == "old-token"  # not replaced
         assert response.status_code == status_code
-        assert response.success is (status_code == 200)
+        assert not response.success
         if isinstance(answer, requests.Response):
             assert response.raw_body == answer.content
         assert [r.path for r in logged] == [TOKEN_PATH]
@@ -374,13 +390,32 @@ class TestApiClientSendRequest:
         assert str(api_client.token) == "test-token"
 
     def test_logged_token_error_response_is_unchanged(self, transport: FakeTransport):
-        errors = {"errors": [{"error_name": "AUTH_WRONG_CREDENTIALS"}]}
-        transport.queue_token(make_response(401, errors))
+        answer = make_response(403, AUTH_ERRORS)
+        transport.queue_token(answer)
         logged: list[Response] = []
 
         make_client(logger=lambda req, res: logged.append(res))
 
-        assert logged[0].json == errors
+        assert logged[0].json == AUTH_ERRORS
+        assert logged[0].raw_body == answer.content
+
+    @pytest.mark.parametrize(
+        "body",
+        [b"access_token=test-token", b'["test-token"]'],
+        ids=["not-json", "json-array"],
+    )
+    def test_logged_token_body_that_is_not_an_object_is_redacted(
+        self, transport: FakeTransport, body: bytes
+    ):
+        answer = make_response(200, body)
+        transport.queue_token(answer)
+        logged: list[Response] = []
+
+        make_client(logger=lambda req, res: logged.append(res))
+
+        assert logged[0].raw_body == b"***"
+        # the original body is not modified
+        assert answer.content == body
 
     def test_default_logger_does_not_log_token(
         self, transport: FakeTransport, caplog: pytest.LogCaptureFixture

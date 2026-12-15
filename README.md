@@ -118,7 +118,7 @@ Property/Method | Description |
 ------ | ---------- |
 `response.success` | `True` if the API call was successful (`status_code` between 1 and 399, `False` when the request could not be sent) |
 `response.json` | decoded JSON response (an object, a list for `get_history_of_refunds`), `{}` if the body is not JSON (e.g. the CSV account statement, use `raw_body`) |
-`response.status_code` | HTTP status code, `0` if the request could not be sent (network error, timeout) |
+`response.status_code` | HTTP status code, `0` if the request could not be sent (network error, timeout, no usable access token in a successful token response) |
 `response.raw_body` | raw bytes of the response content |
 `str(response)` | response content decoded as text |
 `response.has_succeed()` | deprecated, use `response.success` |
@@ -243,7 +243,8 @@ payments = gopay.payments(
 
 The logger gets copies with credentials masked: the request carries the sent headers
 with the `Authorization` value replaced (`Bearer ***`) and the OAuth token response has
-`access_token` replaced with `***`. The request sent to the API and the `Response`
+`access_token` replaced with `***` (a token response body that is not a JSON object is
+replaced with `***` as a whole). The request sent to the API and the `Response`
 returned to you are unchanged. The client secret is never passed to the logger.
 
 ## Contributing
