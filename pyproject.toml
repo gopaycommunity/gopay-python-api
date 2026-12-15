@@ -1,6 +1,6 @@
 [project]
 name = "gopay"
-version = "2.3.1"
+version = "2.4.0"
 description = "GoPay's Python SDK for Payments REST API"
 readme = "README.md"
 license = "MIT"
