@@ -81,8 +81,6 @@ class GoPay:
         user_agent = self.config.get("custom_user_agent")
         if user_agent is None:
             user_agent = DEFAULT_USER_AGENT
-        else:
-            user_agent = self.config["custom_user_agent"]
 
         # Add some default headers
         request.headers = {
