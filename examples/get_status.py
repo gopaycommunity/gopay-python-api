@@ -3,7 +3,7 @@ from gopay.enums import Language, TokenScope
 
 payments = gopay.payments(
     {
-        "goid": "my goid",
+        "goid": 8123456789,  # your GoID
         "client_id": "my id",
         "client_secret": "my secret",
         "gateway_url": "https://gw.sandbox.gopay.com/",

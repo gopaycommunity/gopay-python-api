@@ -1,4 +1,3 @@
-
 # GoPay's Python SDK for Payments REST API
 
 [![Build Status](https://github.com/gopaycommunity/gopay-python-api/actions/workflows/python-app.yml/badge.svg?branch=master)](https://github.com/gopaycommunity/gopay-python-api/actions/workflows/python-app.yml)
@@ -54,7 +53,7 @@ payments = gopay.payments({
 
 Required field | Data type | Documentation |
 -------------- | --------- | ----------- |
-`goid` | string | GoID assigned by GoPay (production or sandbox) |
+`goid` | int | GoID assigned by GoPay (production or sandbox), a numeric string is accepted too |
 `client_id` | string | Client ID assigned by GoPay (production or sandbox) |
 `client_secret` | string | Client Secret assigned by GoPay (production or sandbox) |
 `gateway_url` | string | URL of the environment - production or sandbox (see [Docs](https://doc.gopay.com)) |
@@ -92,6 +91,10 @@ Get QR payment details | `payments.get_qr_payment(payment_id: int \| str, format
 [Get all allowed payment methods](https://doc.gopay.com#all-available-payment-methods) | `payments.get_payment_instruments_all(goid: int \| str)` |
 [Generate an account statement](https://doc.gopay.com#account-statement) | `payments.get_account_statement(statement_request: dict)` |
 
+`create_payment` fills in defaults when the payment does not contain them: `target`
+(`{"type": "ACCOUNT", "goid": <goid from the configuration>}`) and `lang` (`language`
+from the configuration). The defaults are added to the dict you pass in.
+
 ### SDK response? Has my call succeeded?
 
 SDK returns wrapped API response. Every method returns
@@ -122,10 +125,11 @@ Property/Method | Description |
 
 ### Are required fields and allowed values validated?
 
-**Not yet.** API [validates fields](https://doc.gopay.com/#error) pretty extensively
-so there is no need to duplicate validation in SDK. That's why SDK just calls API which
-behavior is well documented in [doc.gopay.com](https://doc.gopay.com).
-In the future, we might use Pydantic for parsing and validation.
+The configuration is validated with Pydantic (see [Configuration](#configuration)).
+Payment data and other request bodies are **not** validated by the SDK: the API
+[validates fields](https://doc.gopay.com/#error) pretty extensively, so there is no need
+to duplicate the validation. The SDK just calls the API, whose behavior is documented in
+[doc.gopay.com](https://doc.gopay.com), and returns its errors in the `Response`.
 
 *****
 
@@ -211,8 +215,9 @@ payments = gopay.payments(
 
 ### Log HTTP communication
 
-You can log every request and response from communication with API. Check available loggers below.
-Or you can implement your own logger, just implement function that matches the following signature:
+You can log every request and response from communication with API. By default they are
+logged with `logging.debug`, or you can implement your own logger, just implement function
+that matches the following signature:
 
 ```python
 def logger(gopay.http.Request, gopay.http.Response) -> Any: ...
@@ -235,8 +240,6 @@ payments = gopay.payments(
     {"logger": my_logger}
 )
 ```
-
-The default logger uses `logging.debug` to log the responses and requests.
 
 The logger gets copies with credentials masked: the request carries the sent headers
 with the `Authorization` value replaced (`Bearer ***`) and the OAuth token response has

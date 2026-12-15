@@ -22,6 +22,8 @@
 - CI runs on push only to `master` (pull requests are tested by the `pull_request` event), so commits in a pull request are no longer tested twice
 - `pyproject.toml` migrated to the standard `[project]` table (PEP 621), Poetry 2.0 or newer is required for development; package contents and metadata unchanged except `License-Expression: MIT` instead of `License: MIT`
 - Added Python version classifiers 3.9–3.15
+- README: `create_payment` defaults described, validation section and logger section updated to match the SDK
+- Fixed examples: numeric `goid` (a non-numeric one fails config validation), `response.success` instead of deprecated `has_succeed()`
 - Moved development, test and CI documentation from `README.md` (shown on PyPI) to `CONTRIBUTING.md`
 - Added CLAUDE.md
 - Refreshed `poetry.lock` (dev environment only, dependency ranges unchanged): Python 3.10+ now locks pydantic 2.14 whose `pydantic-core` ships wheels for Python 3.14 and 3.15, Python 3.9 keeps the last compatible versions (pydantic 2.13)

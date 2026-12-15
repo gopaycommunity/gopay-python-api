@@ -3,7 +3,7 @@ from gopay.enums import BankSwiftCode, Currency, Language, PaymentInstrument, Re
 
 payments = gopay.payments(
     {
-        "goid": "my goid",
+        "goid": 8123456789,  # your GoID
         "client_id": "my id",
         "client_secret": "my secret",
         "gateway_url": "https://gw.sandbox.gopay.com/",
@@ -57,7 +57,7 @@ response = payments.create_payment(
     }
 )
 
-if response.has_succeed():
-    print("hooray, API returned " + str(response))
+if response.success:
+    print(f"Hooray, API returned {response}")
 else:
-    print("oops, API returned " + str(response.status_code) + ": " + str(response))
+    print(f"Oops, API returned {response.status_code}: {response}")
