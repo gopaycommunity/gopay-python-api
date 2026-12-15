@@ -104,7 +104,10 @@ pre-commit: ## All pre-commit hooks over the repo
 
 ## CI
 
-check: install lint format-check pyright audit test-all ## What CI runs, without integration tests
+# install first, also with make -j: the other targets run in the PY virtualenv
+check: ## What CI runs, without integration tests
+	$(MAKE) install
+	$(MAKE) lint format-check pyright audit test-all
 	@echo "All checks passed."
 
 check-integration: check ## check + integration tests with coverage on Python 3.14 (CI integration job)
