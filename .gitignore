@@ -19,3 +19,4 @@ venv/
 .coverage
 coverage.xml
 .pytest_cache/
+htmlcov/

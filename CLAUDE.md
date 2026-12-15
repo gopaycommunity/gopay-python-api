@@ -2,7 +2,7 @@
 
 ## Project
 
-GoPay's Python SDK (`gopay` on PyPI) — a thin wrapper over the GoPay Payments REST API (https://doc.gopay.com). Managed with Poetry (>= 2.0; metadata lives in the standard `[project]` table, Poetry-specific settings in `[tool.poetry]`); supports Python 3.9–3.15 (`requires-python = ">=3.9,<4.0"` in `pyproject.toml`, CI matrix 3.10–3.15 on `ubuntu-latest`, 3.9 on `ubuntu-24.04` (setup-python has no 3.9 build for 26.04) and on Windows, 3.9 jobs pin Poetry 2.2.1 because Poetry 2.3+ needs Python >= 3.10; keep the matrix and the `Programming Language :: Python :: 3.x` classifiers in sync). The matrix runs Ruff, Pyright and the unit tests; the `integration` job runs unit + integration tests once (Ubuntu, Python 3.14) with coverage (Markdown summary in the job summary, `coverage.xml` artifact), and the `audit` job runs `pip-audit` over the locked runtime and dev dependencies (Python 3.14).
+GoPay's Python SDK (`gopay` on PyPI) — a thin wrapper over the GoPay Payments REST API (https://doc.gopay.com). Managed with Poetry (>= 2.0; metadata lives in the standard `[project]` table, Poetry-specific settings in `[tool.poetry]`); supports Python 3.9–3.15 (`requires-python = ">=3.9,<4.0"` in `pyproject.toml`, CI matrix 3.10–3.15 on `ubuntu-latest`, 3.9 on `ubuntu-24.04` (setup-python has no 3.9 build for 26.04) and on Windows, 3.9 jobs pin Poetry 2.2.1 because Poetry 2.3+ needs Python >= 3.10; keep the matrix, the `Programming Language :: Python :: 3.x` classifiers and the Docker services in `compose.yaml` / `PY_VERSIONS` in `Makefile` in sync). The matrix runs Ruff, Pyright and the unit tests; the `integration` job runs unit + integration tests once (Ubuntu, Python 3.14) with coverage (Markdown summary in the job summary, `coverage.xml` artifact), and the `audit` job runs `pip-audit` over the locked runtime and dev dependencies (Python 3.14).
 
 ## Commands
 
@@ -21,6 +21,8 @@ poetry run pyright                                                              
 poetry run pre-commit install                                                     # once: install git hook (ruff check/format, pyright, basic file checks)
 poetry run pre-commit run --all-files                                             # run all hooks over the repo
 ```
+
+Docker alternative (host needs only Docker + make): `compose.yaml` (service per Python version, `py39` … `py315`, images built from `docker/Dockerfile`) driven by the `Makefile`; `make help` lists targets, `make check` runs what CI runs (lint, format check, Pyright, pip-audit, unit tests on every version), single-version targets take `PY=3.x` (default 3.14). Containers run as the host user (`HOST_UID`/`HOST_GID`, not `UID`, which is read-only in bash); Poetry virtualenvs and caches live in the `cache` volume (`POETRY_VIRTUALENVS_IN_PROJECT=false`), so Python versions don't share a `.venv`. Python 3.9 image pins Poetry 2.2.1 like CI. `make hooks` writes a plain `.git/hooks/pre-commit` calling `docker compose run` (the hook from `pre-commit install` points at the container's Python). Keep `PY_VERSIONS` in the Makefile and the services in `compose.yaml` in sync with the CI matrix.
 
 Pre-commit hooks for Ruff and Pyright are `repo: local` and run via `poetry run`, so tool versions come from `poetry.lock` — don't switch them to the upstream mirror repos (that would pin versions twice). Tests are intentionally not a hook (integration tests hit the network).
 

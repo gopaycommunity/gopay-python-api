@@ -16,6 +16,29 @@ Common types are `feat`, `fix`, `docs`, `test`, `refactor`, `build`, `ci` and
 
 ## Development
 
+### In Docker (nothing to install but Docker and make)
+
+`compose.yaml` has a service per supported Python version (`py39` … `py315`) with
+Poetry, pip-audit and git, driven by the `Makefile`. Files are written as your user,
+virtualenvs and caches live in a Docker volume, not in the project.
+
+```bash
+make setup               # first run: build images, poetry install, pre-commit hook in Docker
+make help                # list all targets
+make check               # what CI runs: lint, format check, Pyright, pip-audit, unit tests on 3.9–3.15
+make test-unit PY=3.9    # single-version targets use Python 3.14 unless PY is given
+make test-integration    # integration tests against the GoPay sandbox
+make coverage            # all tests, HTML report in htmlcov/ and coverage.xml
+make format              # apply Ruff fixes and formatting
+make shell               # bash in the container
+```
+
+`make hooks` installs a pre-commit hook that runs pre-commit in Docker (it replaces a
+hook installed by `pre-commit install`). `make clean` removes the containers, the
+cache volume and the images.
+
+### Locally
+
 The project is managed with [Poetry](https://python-poetry.org) (2.0 or newer).
 Install the dependencies and the git pre-commit hook, which runs the same Ruff and
 Pyright checks as CI:

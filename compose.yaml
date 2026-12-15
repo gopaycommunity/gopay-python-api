@@ -1,0 +1,48 @@
+# Development environment, one service per supported Python version (py39 … py315).
+# Use it through the Makefile (`make help`), the host needs only Docker and make.
+#
+# The project is mounted to /app. Each Python version has its own Poetry virtualenv
+# in the `cache` volume (outside the project, so versions don't share a .venv).
+
+x-python: &python
+  # host user (exported by the Makefile), so files written to the project are not
+  # root-owned; HOST_UID instead of UID, which is read-only in bash
+  user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+  volumes:
+    - .:/app
+    - cache:/cache
+
+services:
+  py39:
+    <<: *python
+    image: gopay-python-dev:3.9
+    build:
+      context: docker
+      args: {PYTHON_VERSION: "3.9", POETRY_SPEC: "poetry==2.2.1"}
+  py310:
+    <<: *python
+    image: gopay-python-dev:3.10
+    build: {context: docker, args: {PYTHON_VERSION: "3.10"}}
+  py311:
+    <<: *python
+    image: gopay-python-dev:3.11
+    build: {context: docker, args: {PYTHON_VERSION: "3.11"}}
+  py312:
+    <<: *python
+    image: gopay-python-dev:3.12
+    build: {context: docker, args: {PYTHON_VERSION: "3.12"}}
+  py313:
+    <<: *python
+    image: gopay-python-dev:3.13
+    build: {context: docker, args: {PYTHON_VERSION: "3.13"}}
+  py314:
+    <<: *python
+    image: gopay-python-dev:3.14
+    build: {context: docker, args: {PYTHON_VERSION: "3.14"}}
+  py315:
+    <<: *python
+    image: gopay-python-dev:3.15
+    build: {context: docker, args: {PYTHON_VERSION: "3.15"}}
+
+volumes:
+  cache:

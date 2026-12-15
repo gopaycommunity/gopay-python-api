@@ -27,6 +27,7 @@
 - Fixed examples: numeric `goid` (a non-numeric one fails config validation), `response.success` instead of deprecated `has_succeed()`
 - Moved development, test and CI documentation from `README.md` (shown on PyPI) to `CONTRIBUTING.md`
 - Added CLAUDE.md
+- Added Docker development environment: `compose.yaml` with a service per supported Python version (3.9–3.15) with Poetry, pip-audit and git, driven by a `Makefile` (`make setup` for the first run, `make check` runs what CI runs, `make hooks` installs a pre-commit hook running in Docker), so no Python is needed on the host
 - Refreshed `poetry.lock` (dev environment only, dependency ranges unchanged): Python 3.10+ now locks pydantic 2.14 whose `pydantic-core` ships wheels for Python 3.14 and 3.15, Python 3.9 keeps the last compatible versions (pydantic 2.13)
 - Removed unused runtime dependency `tomli`
 - Replaced dev dependency `pytest-coverage` (an empty alias package) with `pytest-cov` directly
