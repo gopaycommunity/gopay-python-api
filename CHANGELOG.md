@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fixed `Response.success` (and deprecated `has_succeed()`) returning `True` for `status_code` 0, a request that could not be sent (network error, timeout) is no longer reported as successful
 - Logger gets copies of the request with the `Authorization` header value masked (`Bearer ***`) and of the OAuth token response with `access_token` masked, the sent request and returned response are unchanged
 - Fixed the OAuth token request and response being logged twice
 - Fixed API calls sent with `Authorization: Bearer None` when no access token could be obtained, the endpoint is no longer called and the response of the failed token request is returned (as in the PHP SDK)

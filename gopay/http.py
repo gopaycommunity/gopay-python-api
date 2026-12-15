@@ -55,13 +55,14 @@ class Response:
     @property
     def success(self) -> bool:
         """
-        Indicates if the response was successful
+        Indicates if the response was successful: a status code below 400, `False` for
+        `status_code` 0 (the request could not be sent)
         """
-        return self.status_code < 400
+        return 0 < self.status_code < 400
 
     @deprecated
     def has_succeed(self) -> bool:
-        return self.status_code < 400
+        return self.success
 
     def __str__(self) -> str:
         try:

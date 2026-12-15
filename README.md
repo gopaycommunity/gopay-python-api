@@ -113,7 +113,7 @@ else:
 
 Property/Method | Description |
 ------ | ---------- |
-`response.success` | `True` if the API call was successful (`status_code` below 400) |
+`response.success` | `True` if the API call was successful (`status_code` between 1 and 399, `False` when the request could not be sent) |
 `response.json` | decoded JSON response, `{}` if the body is not JSON (e.g. the CSV account statement, use `raw_body`) |
 `response.status_code` | HTTP status code, `0` if the request could not be sent (network error, timeout) |
 `response.raw_body` | raw bytes of the response content |

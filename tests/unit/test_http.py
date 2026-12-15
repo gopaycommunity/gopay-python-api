@@ -30,13 +30,7 @@ class TestHttp:
     @pytest.mark.parametrize(
         ("status_code", "success"),
         [
-            pytest.param(
-                0,
-                False,
-                marks=pytest.mark.xfail(
-                    reason="Bug: status 0 (network error) is reported as success"
-                ),
-            ),
+            (0, False),
             (200, True),
             (204, True),
             (399, True),
@@ -54,6 +48,12 @@ class TestHttp:
 
         with pytest.deprecated_call():
             assert response.has_succeed() is True
+
+    def test_response_has_succeed_is_false_for_status_0(self):
+        response = Response(b"", {}, status_code=0)
+
+        with pytest.deprecated_call():
+            assert response.has_succeed() is False
 
     def test_response_str_decodes_utf8(self):
         response = Response("Žluťoučký kůň".encode(), {}, status_code=200)
@@ -197,6 +197,7 @@ class TestApiClientToken:
 
         assert transport.api_requests == []
         assert response.status_code == status_code
+        assert response.success is (status_code == 200)
         if isinstance(answer, requests.Response):
             assert response.raw_body == answer.content
         assert [r.path for r in logged] == [TOKEN_PATH]
@@ -305,6 +306,7 @@ class TestApiClientSendRequest:
         response = api_client.send_request(Request("GET", "/test"))
 
         assert response.status_code == 0
+        assert not response.success
         assert response.raw_body == b""
         assert response.json == {}
 
