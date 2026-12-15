@@ -15,6 +15,14 @@
 - README matches the SDK: minimum Python 3.9, Pydantic as a dependency, `goid` as int, `custom_user_agent`, `get_qr_payment`, `get_history_of_refunds`, `create_payment` defaults, `Response` fields, `success` instead of `has_succeed()`, logger signature and credential masking, cache example for Python 3.9, GitHub Actions badge instead of Travis CI; development documentation moved to `CONTRIBUTING.md`
 - Fixed examples: numeric `goid` (a non-numeric one fails config validation), `response.success` instead of deprecated `has_succeed()`
 
+#### Upgrade notes
+
+- Wrong credentials: API calls return the OAuth token error (`403`, `AUTH_WRONG_CREDENTIALS`, error code 202) instead of the endpoint's error for `Bearer None` (`403`, `AUTH`, error code 200); a network error while obtaining the token returns `status_code` 0
+- A request that could not be sent (`status_code` 0) is no longer `success`, code handling network errors in the `success` branch moves to the failure branch
+- `tomli` is no longer installed with `gopay`, add it to your own dependencies if you import it
+- With `py.typed`, mypy checks calls into the SDK: e.g. a `TypedDict` payload is not accepted as `dict[str, Any]`, enum parameters (`Currency`, `QrCodeFormat`) expect the enum, not a plain string (no runtime change)
+- A custom logger gets copies of the request and response with credentials masked, not the sent request and returned response objects
+
 ### Development
 
 - Replaced Black, isort and flake8 with Ruff (lint and formatting, the reformatting commit is listed in `.git-blame-ignore-revs`) and added Pyright (`gopay` strict, tests and examples standard), both run in CI and in pre-commit hooks (with basic file checks)
